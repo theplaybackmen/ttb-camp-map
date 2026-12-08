@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- TTB Camp Map · Version 8.4 -->
+<!-- TTB Camp Map · Version 8.6 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -44,9 +44,12 @@
     box-shadow: 0 2px 12px rgba(0,0,0,.35), inset 0 0 0 .5px var(--sep);
   }
   #title { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 10px; width: 210px; padding: 8px 14px; box-sizing: border-box; }
+  #title .ver { font: 500 10px var(--sys); letter-spacing: 0; text-transform: none; color: var(--muted); margin-left: 4px; }
   #title h1 { margin: 0; color: #ffffff; font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
   #title p { margin: 2px 0 0; font-size: 12px; color: #c9cbbd; letter-spacing: .04em; }
 
+  #rightcol { position: fixed; z-index: 500; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  #rightcol > * { position: relative !important; top: auto !important; right: auto !important; bottom: auto !important; left: auto !important; }
   #seg { top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; height: 40px; display: flex; align-items: center; padding: 3px; gap: 2px; border-radius: 12px; }
   #seg button {
     border: 0; background: transparent; color: var(--muted); font: 500 12.5px var(--sys);
@@ -245,7 +248,8 @@
   .leaflet-bottom { margin-bottom: env(safe-area-inset-bottom, 0px); }
   @media (max-width: 480px) {
     #title p { display: none; }
-    #title { height: 40px; padding: 0 12px; display: flex; align-items: center; box-sizing: border-box; }
+    #title { width: auto; height: 40px; padding: 0 12px; display: flex; align-items: center; box-sizing: border-box; }
+    .leaflet-control-zoom { display: none !important; }
     #title h1 { font-size: 13px; }
     #seg { height: 40px; }
     #seg button { padding: 0 11px; height: 34px; }
@@ -302,7 +306,8 @@
     }
     #sheetdim.open { opacity: 1; pointer-events: auto; }
     #pickbox { bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); right: 56px; width: auto; min-width: 170px; }
-    #pickbox #pick { width: auto; padding: 0 14px; }
+    #pickbox { padding: 3px; }
+    #pickbox #pick { width: auto; height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 9px; }
   }
 </style>
 </head>
@@ -310,9 +315,10 @@
 <div id="map"></div>
 
 <div id="title" class="glass">
-  <h1>TTB CAMP MAP</h1>
+  <h1>TTB CAMP MAP <small class="ver" id="ver"></small></h1>
   <p id="meta"></p>
 </div>
+<div id="rightcol">
 <div id="seg" class="glass" role="group" aria-label="Kartenansicht"></div>
 <button id="fit" class="glass" type="button" aria-label="Alle Spots anzeigen" title="Alle Spots anzeigen">
   <svg viewBox="0 0 24 24" fill="none" stroke="#f2f2ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -325,6 +331,7 @@
   <div id="legend" class="glass" role="group" aria-label="Filter"></div>
 </div>
 <button id="addbtn" class="glass" type="button" aria-label="Spot hinzufügen">+</button>
+</div>
 <div id="addform" class="glass" hidden>
   <div class="af-head"><span>Neuer Spot</span><button type="button" id="af-close" aria-label="Schließen">✕</button></div>
   <label class="af-f">Name<input id="af-name" type="text" maxlength="60" placeholder="z. B. Hütte am Bach"></label>
@@ -360,7 +367,8 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const VERSION = "8.4";
+const VERSION = "8.6";
+document.getElementById("ver").textContent = "v" + VERSION;
 
 /* ============================================================
    DEINE SPOTS
@@ -500,9 +508,9 @@ function coldNote(t) {
 }
 
 function gearFor(t) {
-  if (t < -2) return "EXPED Isomatte und Carinthia Defence 6";
-  if (t <= 10) return "EXPED Isomatte und Daunenschlafsack";
-  return "Therm-a-Rest Isomatte und Sommerschlafsack";
+  if (t < -2) return "EXPED Isomatte & Carinthia Defence 6";
+  if (t <= 10) return "EXPED Isomatte & Daunenschlafsack";
+  return "Therm-a-Rest Isomatte & Sommerschlafsack";
 }
 
 /* Wetter: DWD-Daten über Bright Sky (kostenlos, ohne Key). Sonnenzeiten über Open-Meteo. */
@@ -899,7 +907,7 @@ function applySetups() {
     if (!activeSetups.size || st.some(k => activeSetups.has(k))) spotLayer.addLayer(m);
   });
   document.getElementById("meta").textContent =
-    `${spotLayer.getLayers().length} von ${SPOTS.length} Spots · v${VERSION}`;
+    `${spotLayer.getLayers().length} von ${SPOTS.length} Spots`;
   document.querySelectorAll("#legend .row[data-setup]").forEach(r =>
     r.setAttribute("aria-checked", String(activeSetups.has(r.dataset.setup))));
   fitVisible();
@@ -1135,7 +1143,7 @@ updateReadout();
     dim.classList.add("open");
     /* Marker in den oberen Bereich schieben, damit er nicht vom Sheet verdeckt wird */
     const p = map.latLngToContainerPoint(e.popup.getLatLng());
-    map.panBy([0, p.y - window.innerHeight * 0.3], { animate: true });
+    map.panBy([p.x - window.innerWidth / 2, p.y - window.innerHeight * 0.25], { animate: true });
   });
   map.on("popupclose", () => {
     if (!isMobile) return;
