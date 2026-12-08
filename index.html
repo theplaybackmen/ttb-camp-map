@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<!-- TTB Camp Map · Version 8.9 -->
+<!-- TTB Camp Map · Version 9.0 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TTB Camp Map</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
   :root {
     /* Farbpalette der ersten Version (Military) */
@@ -106,16 +107,11 @@
   }
   .spot-icon .annot { background: none !important; border: 0 !important; box-shadow: none !important; width: 36px; height: 36px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.55)); }
   .spot-icon .annot .em { font-size: 28px; line-height: 1; display: block; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
-  .gl-ico { width: 28px; height: 28px; display: block; }
   .mk { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--c, #6e8b3d);
     border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5); transition: transform .18s cubic-bezier(.3,1.4,.6,1); }
   .mk svg { width: 18px; height: 18px; display: block; filter: none; }
   .spot-icon:hover .mk { transform: scale(1.12); }
   .spot-icon.active .mk { transform: scale(1.3); }
-  .ico-only { width: 34px; height: 34px; display: grid; place-items: center; transition: transform .18s cubic-bezier(.3,1.4,.6,1); }
-  .ico-only svg { width: 30px; height: 30px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)) drop-shadow(0 0 3px rgba(0,0,0,.5)); }
-  .spot-icon:hover .ico-only { transform: scale(1.12); }
-  .spot-icon.active .ico-only { transform: scale(1.2); }
   /* Campnamen dauerhaft (Schalter im Filter) */
   .leaflet-tooltip.spot-perm {
     background: transparent; border: 0; box-shadow: none; padding: 0;
@@ -123,15 +119,6 @@
     text-shadow: 0 0 2px #0c0d0a, 0 0 3px #0c0d0a, 0 0 5px #0c0d0a, 0 1px 3px #0c0d0a; white-space: nowrap;
   }
   .leaflet-tooltip.spot-perm::before { display: none; }
-  #leftcol.no-gear #gear { display: none !important; }
-  .dia-wrap { position: relative; width: 34px; height: 34px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); transition: transform .15s; }
-  .spot-icon:hover .dia-wrap { transform: scale(1.12); }
-  .spot-icon.active .dia-wrap { transform: scale(1.2); }
-  .dia-bg { position: absolute; inset: 0; width: 34px; height: 34px; display: block; }
-  .dia-ic { position: absolute; inset: 0; display: grid; place-items: center; }
-  .dia-ic .em { font-size: 15px; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
-  .dia-ic .gl-ico { width: 16px; height: 16px; }
-  .p-badge .em { font-size: 19px; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
   .spot-icon:hover .annot { transform: scale(1.12); }
   .spot-icon.active .annot { transform: scale(1.3); box-shadow: 0 3px 10px rgba(0,0,0,.6); }
   .leaflet-tooltip.spot-label {
@@ -139,17 +126,6 @@
     color: #ffffff; font: 600 13px var(--sys); letter-spacing: -.005em;
     text-shadow: 0 0 2px #0c0d0a, 0 0 3px #0c0d0a, 0 0 5px #0c0d0a, 0 1px 3px #0c0d0a;
   }
-  .leaflet-tooltip.spot-hover {
-    background: rgba(20,22,18,.82); color: #f2f2ee; border: 0; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.35);
-    font: 600 12px var(--sys); padding: 4px 8px; white-space: nowrap;
-  }
-  .leaflet-tooltip.spot-hover::before { display: none; }
-  .toast {
-    position: fixed; z-index: 700; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); transform: translateX(-50%);
-    max-width: 88vw; padding: 10px 14px; border-radius: 12px; background: rgba(20,22,18,.92); color: #f2f2ee;
-    font: 500 13px var(--sys); text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,.4); opacity: 0; transition: opacity .25s; pointer-events: none;
-  }
-  .toast.show { opacity: 1; }
   .zoom-low .spot-label { display: none; }
   .leaflet-tooltip.revier-label {
     background: transparent; border: 0; box-shadow: none; padding: 0; color: #d2c17c;
@@ -274,7 +250,7 @@
     #spotsheet .leaflet-popup-content { width: auto !important; margin: 0 !important; }
     #spotsheet .leaflet-popup-content-wrapper { background: transparent; border: 0; box-shadow: none; }
     #spotsheet .leaflet-popup-tip-container { display: none; }
-    #spotsheet .leaflet-popup-close-button { top: 6px !important; right: 6px !important; }
+    #spotsheet .leaflet-popup-close-button { display: none !important; }
     #spotsheet .p-desc, #spotsheet .p-row { margin-right: 0; }
     #sheetdim.open { opacity: 1; pointer-events: auto; }
   }
@@ -367,9 +343,9 @@
 <div id="spotsheet" aria-live="polite"><div class="sheet-body"></div></div>
 <div id="readout" class="glass">--.----, --.----</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
-const VERSION = "8.9";
+const VERSION = "9.0";
 document.getElementById("ver").textContent = "v" + VERSION;
 
 /* ============================================================
@@ -431,7 +407,6 @@ const map = L.map("map", {
 map.zoomControl.setPosition("bottomright");
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
-const esriAttr = 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 const LAYERS = {
   "Gelände": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
     subdomains: "abc", maxZoom: 18, maxNativeZoom: 17, className: "tiles-topo",
@@ -467,16 +442,6 @@ seg.addEventListener("click", e => {
 
 
 /* ---------- Marker ---------- */
-const EMOJI = { tent: "⛺", cabin: "🛖", hammock: "🛏️", fire: "🔥", water: "💧", tree: "🌲", summit: "⛰️", star: "⭐" };
-const emojiOf = s => EMOJI[s.icon] || EMOJI.tent;
-/* Hütte und Hängematte als eigene Zeichnung, weil es dafür keine passenden Emojis gibt */
-const SVG_ICONS = {
-  cabin: '<path fill-rule="evenodd" d="M12 2.5L2.2 10.8h2.6V21.5h14.4V10.8h2.6zM10 14.2h4v7.3h-4z" fill="#fff"/>',
-  hammock: '<path d="M2.5 6.5v13M21.5 6.5v13" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M2.5 9.5c4.5 9 14.5 9 19 0" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/>'
-};
-const iconInner = s => SVG_ICONS[s.icon]
-  ? `<svg class="gl-ico" viewBox="0 0 24 24" aria-hidden="true">${SVG_ICONS[s.icon]}</svg>`
-  : `<span class="em">${emojiOf(s)}</span>`;
 
 function makeIcon(s) {
   const html = `<div class="mk" style="--c:${esc(colorOf(s))}">${glyphSvg(s.icon)}</div>`;
@@ -645,21 +610,6 @@ function distKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-const noteKey = name => `camp-notes:${name}`;
-function loadNote(s, el) {
-  try {
-    const v = JSON.parse(localStorage.getItem(noteKey(s.name)) || "{}");
-    el.querySelector(".p-date").value = v.date || "";
-    el.querySelector(".p-note").value = v.note || "";
-  } catch (e) {}
-}
-function saveNote(s, el) {
-  try {
-    localStorage.setItem(noteKey(s.name), JSON.stringify({
-      date: el.querySelector(".p-date").value, note: el.querySelector(".p-note").value
-    }));
-  } catch (e) {}
-}
 
 /* Höhe & Aussicht: Höhe und Geländehorizont aus dem Höhenmodell (Open-Meteo, ca. 90 m Raster).
    Wald und Bewuchs sind nicht erfasst. Mit view: "SO–S" am Spot lässt sich die Richtung von Hand festlegen. */
