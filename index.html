@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- TTB Camp Map · Version 6.0 -->
+<!-- TTB Camp Map · Version 6.1 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -196,6 +196,36 @@
   .leaflet-control-attribution a { color: #c5c9b8 !important; }
   .leaflet-bottom { margin-bottom: env(safe-area-inset-bottom, 0px); }
   @media (max-width: 480px) { #title p { display: none; } #title { padding: 9px 12px; } #seg button { padding: 7px 9px; } }
+
+  /* ---------- Handy: linke Spalte als Bottom Sheet ---------- */
+  #sheetbtn, #sheetdim { display: none; }
+  @media (max-width: 600px) {
+    #readout { display: none; }
+    #leftcol {
+      top: auto; bottom: 0; left: 0; right: 0; width: auto; z-index: 560;
+      max-height: 72vh; overflow-y: auto; gap: 8px;
+      padding: 10px 10px calc(env(safe-area-inset-bottom, 0px) + 14px);
+      background: var(--glass-solid); border-radius: 18px 18px 0 0;
+      box-shadow: 0 -6px 24px rgba(0,0,0,.45);
+      transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+      -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    }
+    #leftcol.open { transform: none; }
+    #leftcol > .glass { background: rgba(255,255,255,.06); box-shadow: none; }
+    #sheetbtn {
+      display: block; position: fixed; z-index: 500; left: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+      height: 40px; padding: 0 16px; border: 0; border-radius: 12px; color: var(--text);
+      font: 600 13px var(--sys); cursor: pointer;
+    }
+    #sheetbtn[aria-expanded="true"] { background: rgba(255,255,255,.22); }
+    #sheetdim {
+      display: block; position: fixed; inset: 0; z-index: 550; background: rgba(0,0,0,.35);
+      opacity: 0; pointer-events: none; transition: opacity .28s;
+    }
+    #sheetdim.open { opacity: 1; pointer-events: auto; }
+    #pickbox { bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); right: 56px; width: auto; min-width: 170px; }
+    #pickbox #pick { width: auto; padding: 0 14px; }
+  }
 </style>
 </head>
 <body>
@@ -245,11 +275,13 @@
   <div id="af-list"></div>
   <button type="button" id="af-export" class="af-sec">Export als Text kopieren</button>
 </div>
+<button id="sheetbtn" class="glass" type="button" aria-expanded="false">Filter &amp; Wetter</button>
+<div id="sheetdim"></div>
 <div id="readout" class="glass">--.----, --.----</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const VERSION = "6.0";
+const VERSION = "6.1";
 
 /* ============================================================
    DEINE SPOTS
@@ -828,6 +860,20 @@ updateReadout();
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => flash("Kopiert ✓"), () => flash("Kopieren nicht möglich"));
     else flash("Kopieren nicht möglich");
   });
+})();
+/* ---------- Handy: Sheet öffnen/schließen ---------- */
+(() => {
+  const sheet = document.getElementById("leftcol");
+  const btn = document.getElementById("sheetbtn");
+  const dim = document.getElementById("sheetdim");
+  const setOpen = on => {
+    sheet.classList.toggle("open", on);
+    dim.classList.toggle("open", on);
+    btn.setAttribute("aria-expanded", String(on));
+  };
+  btn.addEventListener("click", () => setOpen(!sheet.classList.contains("open")));
+  dim.addEventListener("click", () => setOpen(false));
+  map.on("popupopen", () => setOpen(false));
 })();
 </script>
 </body>
