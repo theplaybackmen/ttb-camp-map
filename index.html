@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- TTB Camp Map · Version 6.1 -->
+<!-- TTB Camp Map · Version 7.0 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -156,6 +156,9 @@
   }
   #termin input[type="date"]:focus-visible { outline: 2px solid #6fa33a; outline-offset: 1px; }
   #addbtn { position: fixed; z-index: 500; top: calc(env(safe-area-inset-top, 0px) + 106px); right: 10px; width: 40px; height: 40px; border: 0; padding: 0; border-radius: 12px; color: var(--text); font: 300 26px/40px var(--sys); cursor: pointer; }
+  #locbtn { position: fixed; z-index: 500; top: calc(env(safe-area-inset-top, 0px) + 154px); right: 10px; width: 40px; height: 40px; border: 0; padding: 0; border-radius: 12px; display: grid; place-items: center; cursor: pointer; }
+  #locbtn:active { background: rgba(255,255,255,.2); }
+  #locbtn.busy { opacity: .5; }
   #addbtn:active { background: rgba(255,255,255,.2); }
   #addform { position: fixed; z-index: 600; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 58px; width: 270px; max-height: calc(100% - 30px); overflow-y: auto; padding: 12px 14px; border-radius: 14px; font: 13px var(--sys); }
   #addform[hidden] { display: none; }
@@ -183,8 +186,18 @@
   }
   #pick:active { filter: brightness(.9); }
   #pick:disabled { opacity: .6; cursor: wait; }
+  .sky-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--text); }
+  .sky-line .sky-ico { color: var(--khaki); flex: none; }
+  .sky-line b.ok { color: #8fae55; font-weight: 600; }
+  .sky-line b.no { color: #e0a070; font-weight: 600; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 12.5px; border-bottom: 1px dotted rgba(255,255,255,.12); }
+  .kv span { color: var(--muted); }
+  .kv b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .setup-h { margin-top: 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .setup { margin-top: 4px; padding: 8px 10px; background: rgba(210,193,124,.12); border-left: 3px solid var(--khaki); color: var(--khaki); font-weight: 600; font-size: 13px; line-height: 1.35; }
   .p-share:hover { background: rgba(210,193,124,.12); }
   .p-dist { display: block; margin-top: 4px; font-size: 12px; color: var(--khaki); }
+  .park-dist { display: block; margin-top: 3px; font-size: 12px; color: var(--khaki); }
   .p-date, .p-note { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--text); font: 13px var(--head); padding: 6px 8px; color-scheme: dark; }
   .p-note { resize: vertical; }
 
@@ -196,6 +209,27 @@
   .leaflet-control-attribution a { color: #c5c9b8 !important; }
   .leaflet-bottom { margin-bottom: env(safe-area-inset-bottom, 0px); }
   @media (max-width: 480px) { #title p { display: none; } #title { padding: 9px 12px; } #seg button { padding: 7px 9px; } }
+
+  /* ---------- Handy: Spot-Fenster als Sheet ---------- */
+  #spotsheet { display: none; }
+  @media (max-width: 600px) {
+    #spotsheet {
+      display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 570;
+      max-height: 70vh; overflow-y: auto; padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+      background: var(--glass-solid); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.45);
+      transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+      -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    }
+    #spotsheet.open { transform: none; }
+    #spotsheet::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); margin: 0 auto 8px; }
+    #spotsheet .leaflet-popup { position: static !important; transform: none !important; margin: 0 !important; width: 100% !important; }
+    #spotsheet .leaflet-popup-content { width: auto !important; margin: 0 !important; }
+    #spotsheet .leaflet-popup-content-wrapper { background: transparent; border: 0; box-shadow: none; }
+    #spotsheet .leaflet-popup-tip-container { display: none; }
+    #spotsheet .leaflet-popup-close-button { top: 6px !important; right: 6px !important; }
+    #spotsheet .p-desc, #spotsheet .p-row { margin-right: 0; }
+    #sheetdim.open { opacity: 1; pointer-events: auto; }
+  }
 
   /* ---------- Handy: linke Spalte als Bottom Sheet ---------- */
   #sheetbtn, #sheetdim { display: none; }
@@ -277,11 +311,15 @@
 </div>
 <button id="sheetbtn" class="glass" type="button" aria-expanded="false">Filter &amp; Wetter</button>
 <div id="sheetdim"></div>
+<div id="spotsheet" aria-live="polite"><div class="sheet-body"></div></div>
+<button id="locbtn" class="glass" type="button" aria-label="Mein Standort">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#f2f2ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2" fill="#f2f2ee"/></svg>
+</button>
 <div id="readout" class="glass">--.----, --.----</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const VERSION = "6.1";
+const VERSION = "7.0";
 
 /* ============================================================
    DEINE SPOTS
@@ -293,18 +331,18 @@ const VERSION = "6.1";
    an euren echten Plätzen. Ersetzen oder löschen.
    ============================================================ */
 const SPOTS = [
-  { name: "Ranch", hut: true, setups: ["zelt"], icon: "cabin", lat: 50.262096, lon: 8.5049619, description: "", equipment: [] },
-  { name: "Funkturm Hammock Spot", setups: ["haengematte"], icon: "hammock", lat: 50.2390589, lon: 8.4966427, description: "", equipment: [] },
-  { name: "OG Overnight Spot", setups: ["zelt", "haengematte", "biwak"], icon: "tent", lat: 50.2636016, lon: 8.5397535, description: "", equipment: [] },
-  { name: "Kl. Feldberg Camp", noPick: true, setups: ["haengematte", "biwak"], icon: "tent", lat: 50.220072, lon: 8.457412, description: "", equipment: [] },
-  { name: "Mögl. Camp-Spots", setups: ["biwak"], icon: "tent", lat: 50.2422657, lon: 8.4898245, description: "", equipment: [] },
-  { name: "Jagdhütte", noPick: true, hut: true, setups: [], icon: "cabin", lat: 50.252045, lon: 8.5176729, description: "", equipment: [] },
-  { name: "Camp 1", setups: ["biwak"], icon: "tent", lat: 50.266313, lon: 8.550188, description: "", equipment: [] },
-  { name: "Basecamp", setups: ["haengematte", "biwak"], icon: "tent", lat: 50.270004, lon: 8.5313569, description: "", equipment: [] },
-  { name: "Camp mit Dominik", setups: ["biwak"], icon: "tent", lat: 50.252696, lon: 8.53264, description: "Fotocosi Camp", equipment: [] },
+  { name: "Ranch", park: "Parkplatz Pferdehof, ca. 1 km zu Fuß", view: "keine", hut: true, setups: ["zelt"], icon: "cabin", lat: 50.262096, lon: 8.5049619, description: "", equipment: [] },
+  { name: "Funkturm Hammock Spot", park: "Sandplacken", view: "O–SO", setups: ["haengematte"], icon: "hammock", lat: 50.2390589, lon: 8.4966427, description: "", equipment: [] },
+  { name: "OG Overnight Spot", park: "Hessenpark oder Saalburg", view: "NW", setups: ["zelt", "haengematte", "biwak"], icon: "tent", lat: 50.2636016, lon: 8.5397535, description: "", equipment: [] },
+  { name: "Kl. Feldberg Camp", park: "Parkplatz Kleiner Feldberg", view: "keine", noPick: true, setups: ["haengematte", "biwak"], icon: "tent", lat: 50.220072, lon: 8.457412, description: "", equipment: [] },
+  { name: "Mögl. Camp-Spots", park: "Sandplacken", setups: ["biwak"], icon: "tent", lat: 50.2422657, lon: 8.4898245, description: "", equipment: [] },
+  { name: "Jagdhütte", park: "Mit dem Auto direkt", view: "SO–SW", noPick: true, hut: true, setups: [], icon: "cabin", lat: 50.252045, lon: 8.5176729, description: "", equipment: [] },
+  { name: "Camp 1", park: "Saalburg", view: "keine", setups: ["biwak"], icon: "tent", lat: 50.266313, lon: 8.550188, description: "", equipment: [] },
+  { name: "Basecamp", park: "Hessenpark", view: "keine", setups: ["haengematte", "biwak"], icon: "tent", lat: 50.270004, lon: 8.5313569, description: "", equipment: [] },
+  { name: "Camp mit Dominik", park: "Saalburg", view: "schwierig", setups: ["biwak"], icon: "tent", lat: 50.252696, lon: 8.53264, description: "Fotocosi Camp", equipment: [] },
   { name: "Mögl. Camp-Spots", setups: ["biwak"], icon: "tent", lat: 50.2286039, lon: 8.527475, description: "", equipment: [] },
-  { name: "Alter Spot mit Domenik", setups: ["biwak"], icon: "tent", lat: 50.23654, lon: 8.515046, description: "", equipment: [] },
-  { name: "Gutes offenes Camp", setups: ["zelt", "biwak"], icon: "tent", lat: 50.2411655, lon: 8.5158617, description: "Mit Ausblick.", equipment: [] }
+  { name: "Alter Spot mit Domenik", view: "keine", setups: ["biwak"], icon: "tent", lat: 50.23654, lon: 8.515046, description: "", equipment: [] },
+  { name: "Gutes offenes Camp", park: "Sandplacken", view: "O–SO", setups: ["zelt", "biwak"], icon: "tent", lat: 50.2411655, lon: 8.5158617, description: "Mit Ausblick.", equipment: [] }
 ];
 
 /* Außerhalb des Kartenausschnitts (Rhein-Main/Taunus), aktuell nicht aktiv.
@@ -509,7 +547,7 @@ async function renderGear() {
       w.tmaxNext != null ? `Max. ${Math.round(w.tmaxNext)} °C` : null
     ].filter(Boolean).join(" · ");
     box.innerHTML =
-      `<div class="gh">${title} · ${esc(ref.name)}</div>` +
+      `<div class="gh">${title}</div>` +
       `<div class="gw">${iconKey ? wxIcon(iconKey, 20) : ""}<span>${cond}</span></div>` +
       `<div class="gs">${temps || "–"}</div>` +
       `<div class="gl">Empfohlenes Setup:</div>` +
@@ -553,6 +591,127 @@ function saveNote(s, el) {
   } catch (e) {}
 }
 
+/* Höhe & Aussicht: Höhe und Geländehorizont aus dem Höhenmodell (Open-Meteo, ca. 90 m Raster).
+   Wald und Bewuchs sind nicht erfasst. Mit view: "SO–S" am Spot lässt sich die Richtung von Hand festlegen. */
+const SKY_STEP = 10;
+const SKY_BEARINGS = Array.from({ length: 360 / SKY_STEP }, (_, i) => i * SKY_STEP);
+const SKY_RADII = [500, 1000, 2000, 3000, 5000, 8000];
+const COMPASS16 = ["N","NNO","NO","ONO","O","OSO","SO","SSO","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const skyCache = {};
+const SUN_RISE = '<path d="M4 17h16M7 17a5 5 0 0 1 10 0M12 5v3M5.6 9.6l2 2M18.4 9.6l-2 2"/>';
+const SUN_SET = '<path d="M4 17h16M7 17a5 5 0 0 1 10 0M12 4v4M9 6l3 3 3-3"/>';
+const sunSvg = p => `<svg class="sky-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const compassName = deg => COMPASS16[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+const compassDeg = name => COMPASS16.indexOf(name) * 22.5;
+
+/* Azimut des Sonnenaufgangs (von Norden, im Uhrzeigersinn) für ein Datum */
+function riseAzimuth(d, lat) {
+  const start = new Date(d.getFullYear(), 0, 0);
+  const n = Math.floor((d - start) / 864e5);
+  const dec = 23.44 * Math.sin(2 * Math.PI * (284 + n) / 365) * Math.PI / 180;
+  const phi = lat * Math.PI / 180;
+  const x = Math.max(-1, Math.min(1, Math.sin(dec) / Math.cos(phi)));
+  return Math.acos(x) * 180 / Math.PI;
+}
+
+async function getSky(s) {
+  const key = `${s.lat.toFixed(4)},${s.lon.toFixed(4)}`;
+  if (skyCache[key]) return skyCache[key];
+  const lats = [s.lat], lons = [s.lon], dists = [0];
+  SKY_BEARINGS.forEach(b => SKY_RADII.forEach(r => {
+    const rad = b * Math.PI / 180;
+    lats.push(s.lat + r * Math.cos(rad) / 111320);
+    lons.push(s.lon + r * Math.sin(rad) / (111320 * Math.cos(s.lat * Math.PI / 180)));
+    dists.push(r);
+  }));
+  /* Der Dienst nimmt nur eine begrenzte Zahl Punkte pro Anfrage, daher in Paketen */
+  const chunks = [];
+  for (let i = 0; i < lats.length; i += 100) {
+    const la = lats.slice(i, i + 100).map(v => v.toFixed(5)).join(",");
+    const lo = lons.slice(i, i + 100).map(v => v.toFixed(5)).join(",");
+    chunks.push(fetch(`https://api.open-meteo.com/v1/elevation?latitude=${la}&longitude=${lo}`).then(r => { if (!r.ok) throw new Error("elevation"); return r.json(); }));
+  }
+  const el = (await Promise.all(chunks)).flatMap(j => j.elevation);
+  const e0 = el[0];
+  const horizon = SKY_BEARINGS.map((_, i) => Math.max(...SKY_RADII.map((r, k) => {
+    const e = el[1 + i * SKY_RADII.length + k] - r * r / (2 * 6371000); /* Erdkrümmung */
+    return Math.atan2(e - e0, r) * 180 / Math.PI;
+  })));
+  const open = horizon.map(h => h < 1.0);
+  const result = { elev: Math.round(e0), horizon, open };
+  skyCache[key] = result;
+  return result;
+}
+
+/* Zusammenhängende freie Sektoren, z. B. "SO–S" */
+function sectorsText(open) {
+  const n = open.length;
+  if (open.every(Boolean)) return "rundum";
+  if (!open.some(Boolean)) return "keine";
+  const start = open.findIndex((v, i) => v && !open[(i - 1 + n) % n]);
+  const runs = [];
+  let i = start, count = 0;
+  while (count < n) {
+    if (open[i]) {
+      const from = i;
+      while (open[(i + 1) % n] && count < n) { i = (i + 1) % n; count++; }
+      runs.push([from * SKY_STEP, i * SKY_STEP]);
+    }
+    i = (i + 1) % n; count++;
+  }
+  return runs.map(([a, b]) => `${compassName(a)}–${compassName(b)}`).join(", ");
+}
+
+function horizonAt(sky, az) {
+  const f = az / SKY_STEP;
+  const i = Math.floor(f) % sky.horizon.length, j = (i + 1) % sky.horizon.length;
+  const w = f - Math.floor(f);
+  return sky.horizon[i] * (1 - w) + sky.horizon[j] * w;
+}
+
+/* Liegt ein Azimut im Sektor "SO–S"? */
+function inSector(az, text) {
+  const [a, b] = text.split(/[–-]/).map(t => compassDeg(t.trim()));
+  if (a == null || b == null || isNaN(a) || isNaN(b)) return false;
+  const end = b < a ? b + 360 : b;
+  const x = az < a ? az + 360 : az;
+  return x >= a - 5 && x <= end + 5;
+}
+
+async function loadSky(s, popupEl) {
+  const el = popupEl.querySelector(`[data-sky="${s.lat},${s.lon}"] .wx-body`);
+  if (!el) return;
+  try {
+    const sky = await getSky(s);
+    const w = await getWeather(s.lat, s.lon);
+    const night = nightDate();
+    const morning = new Date(night.getFullYear(), night.getMonth(), night.getDate() + 1);
+    const setAz = 360 - riseAzimuth(night, s.lat);
+    const riseAz = riseAzimuth(morning, s.lat);
+    const hard = s.view === "keine" || s.view === "schwierig";
+    const visible = az => s.view ? (!hard && inSector(az, s.view)) : horizonAt(sky, az) < 1.0;
+    const row = (icon, label, az, time) => {
+      const txt = s.view === "schwierig" ? "eingeschränkt" : (visible(az) ? "freie Sicht" : "verdeckt");
+      const cls = visible(az) && s.view !== "schwierig" ? "ok" : "no";
+      return `<div class="sky-line">${sunSvg(icon)}<span>${label}${time ? " " + time : ""}: <b class="${cls}">${txt}</b></span></div>`;
+    };
+    const view = s.view === "keine" ? "Keine Sicht"
+      : s.view === "schwierig" ? "Schwierige Sicht"
+      : s.view ? `Blickrichtung: ${s.view}`
+      : `Freie Sicht (Gelände): ${sectorsText(sky.open)}`;
+    el.innerHTML =
+      `<div class="wx-main">${sky.elev} m ü. NN</div>` +
+      `<div class="wx-sub">${view}${s.view ? " (manuell)" : ""}</div>` +
+      row(SUN_RISE, "Sonnenaufgang", riseAz, w.sun && w.sun.sunrise ? w.sun.sunrise.slice(11, 16) : "") +
+      row(SUN_SET, "Sonnenuntergang", setAz, w.sun && w.sun.sunset ? w.sun.sunset.slice(11, 16) : "") +
+      ``;
+  } catch (e) {
+    el.textContent = "Höhe gerade nicht verfügbar";
+  }
+}
+
+const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+
 function popupHtml(s) {
   const coord = `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`;
   const tags = (s.equipment || []).map(t => `<span class="tag">${esc(t)}</span>`).join("");
@@ -560,12 +719,11 @@ function popupHtml(s) {
     <h2 class="p-name">${esc(s.name)}</h2>
     ${s.description ? `<p class="p-desc">${esc(s.description)}</p>` : ""}
     <div class="p-row"><b>Koordinaten</b><span class="p-coord">${coord}</span><span class="p-dist"></span></div>
+    ${s.park ? `<div class="p-row"><b>Parken</b><span>${esc(s.park)}</span><span class="park-dist"></span></div>` : ""}
     ${tags ? `<div class="p-row"><b>Ausstattung</b><div class="tags">${tags}</div></div>` : ""}
     <div class="p-row" data-wx="${s.lat},${s.lon}"><b>Wetter jetzt</b><div class="wx-body">lädt …</div></div>
     <div class="p-row" data-check="${s.lat},${s.lon}"><b>Biwak-Check heute Nacht</b><div class="wx-body">lädt …</div></div>
-    <div class="p-row" data-sun="${s.lat},${s.lon}"><b>Sonne</b><div class="wx-body">lädt …</div></div>
-    <div class="p-row"><b>Letzter Besuch</b><input type="date" class="p-date"></div>
-    <div class="p-row"><b>Notizen</b><textarea class="p-note" rows="2" placeholder="Wasser, Wind, Boden …"></textarea></div>
+    <div class="p-row" data-sky="${s.lat},${s.lon}"><b>Höhe &amp; Aussicht</b><div class="wx-body">lädt …</div></div>
     <div class="p-actions">
       <button type="button" class="p-share">Link kopieren</button>
       <a class="p-go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}">Route öffnen</a>
@@ -602,9 +760,11 @@ async function loadWeather(s, popupEl) {
       if (heading) heading.textContent = `Biwak-Check ${w.isTonight ? "heute Nacht" : nightLabel() + " Nacht"}`;
       ckEl.querySelector(".wx-body").innerHTML =
         `<span class="check ${cls}">${label}</span>` +
-        `<div class="wx-sub">Tief ${n.tmin != null ? Math.round(n.tmin) + " °C" : "–"} · Niederschlag ${n.precip.toFixed(1)} mm · Wind max. ${n.wmax != null ? Math.round(n.wmax) : "–"} km/h</div>` +
-        `<div class="wx-sub">${hut ? "Schlafplatz:" : hammockOnly ? "Schlafsystem:" : "Empfohlenes Setup:"}</div>` +
-        `<div class="wx-sub">${setupLine}</div>`;
+        kv("Tief", n.tmin != null ? Math.round(n.tmin) + " °C" : "–") +
+        kv("Niederschlag", n.precip.toFixed(1) + " mm") +
+        kv("Wind max.", (n.wmax != null ? Math.round(n.wmax) : "–") + " km/h") +
+        `<div class="setup-h">${hut ? "Schlafplatz" : hammockOnly ? "Schlafsystem" : "Empfohlenes Setup"}</div>` +
+        `<div class="setup">${setupLine}</div>`;
     }
 
     const sunBox = body("data-sun");
@@ -618,6 +778,7 @@ async function loadWeather(s, popupEl) {
 }
 
 /* Eigene Spots aus dem Browser (localStorage) an die Liste anhängen */
+const isMobile = window.matchMedia("(max-width: 600px)").matches;
 const CUSTOM_KEY = "ttb-custom-spots";
 let customSpots = [];
 try { customSpots = JSON.parse(localStorage.getItem(CUSTOM_KEY) || "[]"); } catch (e) { customSpots = []; }
@@ -626,26 +787,30 @@ SPOTS.push(...customSpots);
 const markers = SPOTS.map(s => {
   const m = L.marker([s.lat, s.lon], { icon: makeIcon(s), title: s.name, keyboard: true })
     .bindTooltip(esc(s.name), { permanent: true, direction: "right", className: "spot-label" })
-    .bindPopup(popupHtml(s), { maxWidth: 300, autoPanPadding: [24, 90] });
+    .bindPopup(popupHtml(s), { maxWidth: 300, autoPanPadding: [24, 90], autoPan: !isMobile });
   m.on("popupopen", e => {
     m.getElement().classList.add("active");
     loadWeather(s, e.popup.getElement());
+    loadSky(s, e.popup.getElement());
     gearLocked = true; gearRef = { lat: s.lat, lon: s.lon, name: s.name }; renderGear();
     activeSpot = s; activePopupEl = e.popup.getElement();
     const el = e.popup.getElement();
     document.getElementById("gear").style.display = "none";
-    loadNote(s, el);
     el.querySelector(".p-share").onclick = ev => {
       const btn = ev.currentTarget;
-      const url = location.href.split("#")[0] + "#s=" + encodeURIComponent(s.name);
+      const url = `https://www.google.com/maps?q=${s.lat},${s.lon}`;
       const flash = t => { btn.textContent = t; setTimeout(() => btn.textContent = "Link kopieren", 2000); };
       if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => flash("Kopiert ✓"), () => flash(url));
       else flash(url);
     };
-    el.querySelector(".p-date").onchange = () => saveNote(s, el);
-    el.querySelector(".p-note").oninput = () => saveNote(s, el);
     distEl = el.querySelector(".p-dist");
     askLocation();
+    const pdEl = el.querySelector(".park-dist");
+    if (pdEl && s.parkLat != null) {
+      const km = distKm({ latitude: s.parkLat, longitude: s.parkLon }, s);
+      const min = Math.round(km * 1.3 / 4.5 * 60);
+      pdEl.textContent = `${km.toFixed(1).replace(".", ",")} km Luftlinie · ca. ${min} Min zu Fuß`;
+    }
     if (distEl && userPos) distEl.textContent = `${distKm(userPos, s).toFixed(1).replace(".", ",")} km von dir`;
   });
   m.on("popupclose", () => { m.getElement().classList.remove("active"); gearLocked = false; gearRef = null; activeSpot = null; activePopupEl = null; document.getElementById("gear").style.display = ""; renderGear(); });
@@ -671,7 +836,7 @@ function applySetups() {
   });
   document.getElementById("meta").textContent =
     `${spotLayer.getLayers().length} von ${SPOTS.length} Spots · v${VERSION}`;
-  document.querySelectorAll("#legend .row").forEach(r =>
+  document.querySelectorAll("#legend .row[data-setup]").forEach(r =>
     r.setAttribute("aria-checked", String(activeSetups.has(r.dataset.setup))));
   fitVisible();
 }
@@ -690,6 +855,7 @@ Object.entries(SETUP_LABELS).forEach(([k, label]) => {
   row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
   legend.appendChild(row);
 });
+
 
 document.getElementById("fit").addEventListener("click", fitVisible);
 applySetups();
@@ -734,6 +900,8 @@ if (location.hash.startsWith("#s=")) {
   const idx = SPOTS.findIndex(x => x.name === wanted);
   if (idx >= 0) { map.setView([SPOTS[idx].lat, SPOTS[idx].lon], 14); markers[idx].openPopup(); }
 }
+
+
 
 /* Termin-Box: gewählte Nacht */
 const termin = document.createElement("div");
@@ -780,6 +948,29 @@ function updateReadout() {
 }
 map.on("move zoom", updateReadout);
 updateReadout();
+
+/* ---------- Mein Standort ---------- */
+(() => {
+  const btn = document.getElementById("locbtn");
+  let dot = null;
+  btn.addEventListener("click", () => {
+    if (!navigator.geolocation) return;
+    btn.classList.add("busy");
+    navigator.geolocation.getCurrentPosition(p => {
+      btn.classList.remove("busy");
+      userPos = p.coords;
+      geoAsked = true;
+      if (dot) map.removeLayer(dot);
+      dot = L.circleMarker([p.coords.latitude, p.coords.longitude], {
+        radius: 7, color: "#ffffff", weight: 2, fillColor: "#3b82f6", fillOpacity: 1, interactive: false
+      }).addTo(map);
+      map.setView([p.coords.latitude, p.coords.longitude], Math.max(map.getZoom(), 13));
+    }, () => {
+      btn.classList.remove("busy");
+      btn.title = "Standort nicht verfügbar";
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  });
+})();
 
 /* ---------- Spot hinzufügen ---------- */
 (() => {
@@ -872,8 +1063,24 @@ updateReadout();
     btn.setAttribute("aria-expanded", String(on));
   };
   btn.addEventListener("click", () => setOpen(!sheet.classList.contains("open")));
-  dim.addEventListener("click", () => setOpen(false));
-  map.on("popupopen", () => setOpen(false));
+  const spotsheet = document.getElementById("spotsheet");
+  const spotBody = spotsheet.querySelector(".sheet-body");
+  map.on("popupopen", e => {
+    setOpen(false);
+    if (!isMobile) return;
+    spotBody.appendChild(e.popup.getElement());
+    spotsheet.classList.add("open");
+    dim.classList.add("open");
+    /* Marker in den oberen Bereich schieben, damit er nicht vom Sheet verdeckt wird */
+    const p = map.latLngToContainerPoint(e.popup.getLatLng());
+    map.panBy([0, p.y - window.innerHeight * 0.3], { animate: true });
+  });
+  map.on("popupclose", () => {
+    if (!isMobile) return;
+    spotsheet.classList.remove("open");
+    dim.classList.remove("open");
+  });
+  dim.addEventListener("click", () => { map.closePopup(); setOpen(false); });
 })();
 </script>
 </body>
