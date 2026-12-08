@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<!-- TTB Camp Map · Version 6.0 -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TTB Camp Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root {
+    /* Farbpalette der ersten Version (Military) */
+    --ink: #12150e;
+    --panel: #1b2015;
+    --line: #3a4529;
+    --moss: #6b7a45;
+    --khaki: #d2c17c;
+    --alert: #e0662a;
+    --head: "Bahnschrift", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+    --bg: #121410;
+    --glass: rgba(30, 33, 26, .78);
+    --glass-solid: rgba(28, 31, 24, .94);
+    --sep: rgba(255, 255, 255, .12);
+    --text: #f2f2ee;
+    --muted: #a3a79a;
+    --accent: #6f8f3a;
+    --sys: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); font-family: var(--sys); -webkit-font-smoothing: antialiased; }
+  #map { position: fixed; inset: 0; background: var(--bg); font-family: var(--sys); }
+
+  /* Kartenfarben: leichter Oliv-Ton, sonst ruhig */
+  .tiles-dark { filter: sepia(.45) hue-rotate(38deg) saturate(1.1) brightness(1.05) contrast(1.05); }
+  .tiles-dark { filter: sepia(.28) hue-rotate(38deg) saturate(1.15) brightness(1.18) contrast(1.05); }
+  .tiles-topo { filter: grayscale(1) invert(1) brightness(.72) contrast(.9) sepia(.35) hue-rotate(35deg) saturate(1.25); }
+  .tiles-sat  { filter: sepia(.25) hue-rotate(30deg) saturate(.8) brightness(.82); }
+
+  /* Frosted-Glass-Elemente */
+  .glass {
+    position: fixed; z-index: 500; color: var(--text);
+    background: var(--glass); border-radius: 14px;
+    -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4);
+    box-shadow: 0 2px 12px rgba(0,0,0,.35), inset 0 0 0 .5px var(--sep);
+  }
+  #title { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 10px; width: 210px; padding: 8px 14px; box-sizing: border-box; }
+  #title h1 { margin: 0; color: #ffffff; font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  #title p { margin: 2px 0 0; font-size: 12px; color: #c9cbbd; letter-spacing: .04em; }
+
+  #seg { top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; display: flex; padding: 3px; gap: 2px; border-radius: 12px; }
+  #seg button {
+    border: 0; background: transparent; color: var(--muted); font: 500 12.5px var(--sys);
+    padding: 7px 11px; border-radius: 9px; cursor: pointer;
+  }
+  #seg button[aria-pressed="true"] { background: rgba(255,255,255,.16); color: var(--text); }
+  #seg button:focus-visible, #fit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  #fit {
+    top: calc(env(safe-area-inset-top, 0px) + 58px); right: 10px; width: 40px; height: 40px;
+    display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; border-radius: 12px;
+  }
+  #fit svg { width: 20px; height: 20px; }
+  #fit:active { background: rgba(255,255,255,.2); }
+
+  #leftcol { position: fixed; z-index: 500; top: calc(env(safe-area-inset-top, 0px) + 78px); left: 10px; width: 210px; display: flex; flex-direction: column; gap: 10px; }
+  #legend { position: relative; padding: 6px 0; border-radius: 14px; }
+  #gear { position: relative; padding: 10px 14px 12px; border-radius: 14px; font-family: var(--sys); }
+  #gear .gh { font: 600 11px var(--sys); color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
+  #gear .gw { margin-top: 6px; display: flex; gap: 8px; align-items: center; font: 500 13px var(--sys); color: var(--text); }
+  #gear .gl { margin-top: 10px; font: 500 12px var(--sys); color: var(--muted); }
+  #gear .gt { margin-top: 2px; font: 600 14px/1.35 var(--sys); color: var(--text); }
+  .wx-ico { color: var(--khaki); flex: none; }
+  .wx-main { display: flex; gap: 8px; align-items: center; }
+  #gear .gs { margin-top: 5px; font: 12px var(--sys); color: var(--muted); }
+  #legend .lg-head { padding: 6px 14px 4px; font: 600 11px var(--sys); color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
+  #legend .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 14px; font: 500 14px var(--sys); color: var(--text); cursor: pointer; user-select: none;
+  }
+  #legend .row + .row { border-top: .5px solid var(--sep); }
+  #legend .row:focus-visible { outline: 2px solid #6fa33a; outline-offset: -2px; border-radius: 10px; }
+  #legend .sw {
+    flex: none; position: relative; width: 42px; height: 26px; border-radius: 13px;
+    background: rgba(255,255,255,.2); transition: background .2s;
+  }
+  #legend .sw::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .22s cubic-bezier(.3,1.2,.5,1);
+  }
+  #legend .row[aria-checked="true"] .sw { background: #6fa33a; }
+  #legend .row[aria-checked="true"] .sw::after { transform: translateX(16px); }
+  #readout {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); left: 10px; padding: 5px 10px;
+    font: 11px var(--mono); color: var(--muted); border-radius: 10px; font-variant-numeric: tabular-nums;
+  }
+
+  /* Marker: runder Punkt mit Symbol, heller Rand, kein Pin */
+  .spot-icon .annot {
+    width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--c, #6e8b3d); border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.5);
+    transition: transform .18s cubic-bezier(.3,1.4,.6,1);
+  }
+  .spot-icon .annot svg { width: 16px; height: 16px; display: block; }
+  .spot-icon:hover .annot { transform: scale(1.12); }
+  .spot-icon.active .annot { transform: scale(1.3); box-shadow: 0 3px 10px rgba(0,0,0,.6); }
+  .leaflet-tooltip.spot-label {
+    background: transparent; border: 0; box-shadow: none; padding: 0; margin-left: 0;
+    color: #ffffff; font: 600 13px var(--sys); letter-spacing: -.005em;
+    text-shadow: 0 0 2px #0c0d0a, 0 0 3px #0c0d0a, 0 0 5px #0c0d0a, 0 1px 3px #0c0d0a;
+  }
+  .leaflet-tooltip-right.spot-label::before { display: none; }
+  .zoom-low .spot-label { display: none; }
+  .leaflet-tooltip.revier-label {
+    background: transparent; border: 0; box-shadow: none; padding: 0; color: #d2c17c;
+    font: 700 12px var(--head); letter-spacing: .25em; text-transform: uppercase;
+    text-shadow: 0 0 3px #0c0d0a, 0 0 5px #0c0d0a;
+  }
+
+  /* Popup im Stil der ersten Version: dunkel, Khaki-Akzent, eckig */
+  .leaflet-popup-content-wrapper {
+    background: var(--panel); color: var(--text); border-radius: 0; border: 1px solid var(--line);
+    border-top: 3px solid var(--khaki); box-shadow: 0 8px 24px rgba(0,0,0,.55);
+  }
+  .leaflet-popup-tip { background: var(--panel); border: 1px solid var(--line); }
+  .leaflet-popup-content { margin: 12px 14px 14px; width: 262px !important; font-family: var(--head); }
+  .leaflet-container a.leaflet-popup-close-button { color: var(--muted); font-size: 22px; padding: 4px 6px 0 0; }
+  .leaflet-container a.leaflet-popup-close-button:hover { color: var(--khaki); }
+  .p-name { margin: 0 14px 6px 0; font-size: 19px; font-weight: 700; letter-spacing: .03em; color: var(--khaki); line-height: 1.2; }
+  .p-desc { margin: 0 0 10px; font-size: 14px; line-height: 1.4; color: var(--text); }
+  .p-row { margin: 0 0 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
+  .p-row b { display: block; font-weight: 600; margin-bottom: 4px; color: var(--muted); letter-spacing: .03em; }
+  .p-coord { font-family: var(--mono); font-size: 13px; color: var(--text); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { border: 1px solid var(--moss); color: var(--text); padding: 2px 8px; font-size: 12px; }
+  .wx-main { font-size: 15px; color: var(--text); font-weight: 600; }
+  .wx-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .check { display: inline-block; padding: 3px 8px; font-weight: 700; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink); margin-bottom: 4px; }
+  .check.good { background: #8fae55; }
+  .check.mid { background: var(--khaki); }
+  .check.bad { background: var(--alert); }
+  .p-go {
+    display: block; text-align: center; margin-top: 4px; padding: 8px 12px; background: var(--khaki); color: var(--ink) !important;
+    font: 700 13px var(--head); letter-spacing: .04em; text-decoration: none;
+  }
+  .p-go:hover { background: #e6d58e; }
+  .p-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .p-actions > * { flex: 1; height: 30px; display: flex; align-items: center; justify-content: center; margin: 0 !important; padding: 0 8px !important; box-sizing: border-box; font: 700 12px var(--head) !important; letter-spacing: .03em; text-decoration: none; }
+  .p-share { padding: 8px; background: transparent; border: 1px solid var(--khaki); color: var(--khaki); font: 700 13px var(--head); letter-spacing: .04em; cursor: pointer; }
+  #termin { position: relative; padding: 6px 0; border-radius: 14px; }
+  #termin .th { padding: 6px 14px 4px; font: 600 11px var(--sys); color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
+  #termin .trow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; font: 500 14px var(--sys); color: var(--text); }
+  #termin input[type="date"] {
+    background: rgba(255,255,255,.14); border: 0; border-radius: 8px; color: var(--text);
+    font: 500 13px var(--sys); padding: 5px 8px; color-scheme: dark;
+  }
+  #termin input[type="date"]:focus-visible { outline: 2px solid #6fa33a; outline-offset: 1px; }
+  #addbtn { position: fixed; z-index: 500; top: calc(env(safe-area-inset-top, 0px) + 106px); right: 10px; width: 40px; height: 40px; border: 0; padding: 0; border-radius: 12px; color: var(--text); font: 300 26px/40px var(--sys); cursor: pointer; }
+  #addbtn:active { background: rgba(255,255,255,.2); }
+  #addform { position: fixed; z-index: 600; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 58px; width: 270px; max-height: calc(100% - 30px); overflow-y: auto; padding: 12px 14px; border-radius: 14px; font: 13px var(--sys); }
+  #addform[hidden] { display: none; }
+  #addform .af-head { display: flex; justify-content: space-between; align-items: center; font: 600 15px var(--sys); margin-bottom: 8px; }
+  #addform .af-head button { background: transparent; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; }
+  #addform .af-f { display: block; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+  #addform input, #addform select { display: block; width: 100%; margin-top: 4px; box-sizing: border-box; background: rgba(255,255,255,.12); border: 0; border-radius: 9px; color: var(--text); font: 14px var(--sys); padding: 7px 9px; color-scheme: dark; }
+  #addform .af-two { display: flex; gap: 8px; }
+  #addform .af-two .af-f { flex: 1; }
+  #addform .af-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin: 4px 0 8px; color: var(--text); }
+  #addform .af-checks input { width: auto; margin: 0; padding: 0; }
+  #addform .af-checks label { display: flex; gap: 6px; align-items: center; font-size: 12.5px; }
+  #addform .af-sec, #addform .af-primary { width: 100%; box-sizing: border-box; border: 0; border-radius: 11px; padding: 9px; font: 600 14px var(--sys); cursor: pointer; margin-bottom: 8px; }
+  #addform .af-sec { background: rgba(255,255,255,.14); color: var(--text); }
+  #addform .af-primary { background: #6fa33a; color: #fff; }
+  #addform .af-err { color: #ff8a65; min-height: 16px; margin-bottom: 4px; font-size: 12px; }
+  #addform .af-sub { margin: 10px 0 6px; font: 600 11px var(--sys); color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  #addform .af-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: .5px solid rgba(255,255,255,.12); }
+  #addform .af-item button { background: transparent; border: 0; color: #ff8a65; cursor: pointer; font: 500 12px var(--sys); }
+  #pickbox { position: fixed; z-index: 500; right: 56px; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); width: 200px; padding: 6px; border-radius: 14px; box-sizing: border-box; }
+  #pick {
+    display: block; width: 100%; height: 42px; border: 0; border-radius: 10px; cursor: pointer;
+    background: #6fa33a; color: #fff; font: 600 15px var(--sys); letter-spacing: -.01em;
+    box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: filter .15s, opacity .15s;
+  }
+  #pick:active { filter: brightness(.9); }
+  #pick:disabled { opacity: .6; cursor: wait; }
+  .p-share:hover { background: rgba(210,193,124,.12); }
+  .p-dist { display: block; margin-top: 4px; font-size: 12px; color: var(--khaki); }
+  .p-date, .p-note { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--text); font: 13px var(--head); padding: 6px 8px; color-scheme: dark; }
+  .p-note { resize: vertical; }
+
+  /* Zoom + Attribution */
+  .leaflet-bar { border: 0 !important; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,.35); }
+  .leaflet-bar a { background: var(--glass-solid); color: var(--text); border-color: var(--sep); }
+  .leaflet-bar a:hover { background: #2b2f23; color: #fff; }
+  .leaflet-control-attribution { background: rgba(18,20,16,.7) !important; color: var(--muted) !important; font-size: 10px; }
+  .leaflet-control-attribution a { color: #c5c9b8 !important; }
+  .leaflet-bottom { margin-bottom: env(safe-area-inset-bottom, 0px); }
+  @media (max-width: 480px) { #title p { display: none; } #title { padding: 9px 12px; } #seg button { padding: 7px 9px; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="title" class="glass">
+  <h1>TTB CAMP MAP</h1>
+  <p id="meta"></p>
+</div>
+<div id="seg" class="glass" role="group" aria-label="Kartenansicht"></div>
+<button id="fit" class="glass" type="button" aria-label="Alle Spots anzeigen" title="Alle Spots anzeigen">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#f2f2ee" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>
+    <circle cx="12" cy="12" r="2.6" fill="#f2f2ee" stroke="none"/>
+  </svg>
+</button>
+<div id="leftcol">
+  <div id="gear" class="glass" aria-live="polite"></div>
+  <div id="legend" class="glass" role="group" aria-label="Schlafsetup"></div>
+</div>
+<button id="addbtn" class="glass" type="button" aria-label="Spot hinzufügen">+</button>
+<div id="addform" class="glass" hidden>
+  <div class="af-head"><span>Neuer Spot</span><button type="button" id="af-close" aria-label="Schließen">✕</button></div>
+  <label class="af-f">Name<input id="af-name" type="text" maxlength="60" placeholder="z. B. Hütte am Bach"></label>
+  <div class="af-two">
+    <label class="af-f">Breite<input id="af-lat" type="text" inputmode="decimal" placeholder="50.25"></label>
+    <label class="af-f">Länge<input id="af-lon" type="text" inputmode="decimal" placeholder="8.50"></label>
+  </div>
+  <button type="button" id="af-pick" class="af-sec">Auf der Karte antippen</button>
+  <label class="af-f">Beschreibung<input id="af-desc" type="text" maxlength="200"></label>
+  <label class="af-f">Symbol
+    <select id="af-icon">
+      <option value="tent">Zelt</option><option value="cabin">Blockhaus</option><option value="hammock">Hängematte</option>
+      <option value="fire">Feuer</option><option value="water">Wasser</option><option value="tree">Baum</option>
+      <option value="summit">Gipfel</option><option value="star">Stern</option>
+    </select>
+  </label>
+  <div class="af-checks">
+    <label><input type="checkbox" value="biwak"> Biwak mit Tarp</label>
+    <label><input type="checkbox" value="zelt"> Zelt</label>
+    <label><input type="checkbox" value="haengematte"> Hängematte</label>
+    <label><input type="checkbox" id="af-hut"> Hütte</label>
+  </div>
+  <div id="af-err" class="af-err" aria-live="polite"></div>
+  <button type="button" id="af-save" class="af-primary">Speichern</button>
+  <div class="af-sub">Eigene Spots</div>
+  <div id="af-list"></div>
+  <button type="button" id="af-export" class="af-sec">Export als Text kopieren</button>
+</div>
+<div id="readout" class="glass">--.----, --.----</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const VERSION = "6.0";
+
+/* ============================================================
+   DEINE SPOTS
+   Einfach einen Block kopieren, Werte ändern, fertig.
+   lat/lon als Dezimalgrad (z. B. 50.2322, 8.4586).
+   icon (optional): tent, cabin, hammock, fire, water, tree, summit, star
+   color (optional): eigene Farbe, z. B. "#8a5a2b"
+   Die drei Einträge unten sind nur Beispiele und stehen nicht
+   an euren echten Plätzen. Ersetzen oder löschen.
+   ============================================================ */
+const SPOTS = [
+  { name: "Ranch", hut: true, setups: ["zelt"], icon: "cabin", lat: 50.262096, lon: 8.5049619, description: "", equipment: [] },
+  { name: "Funkturm Hammock Spot", setups: ["haengematte"], icon: "hammock", lat: 50.2390589, lon: 8.4966427, description: "", equipment: [] },
+  { name: "OG Overnight Spot", setups: ["zelt", "haengematte", "biwak"], icon: "tent", lat: 50.2636016, lon: 8.5397535, description: "", equipment: [] },
+  { name: "Kl. Feldberg Camp", noPick: true, setups: ["haengematte", "biwak"], icon: "tent", lat: 50.220072, lon: 8.457412, description: "", equipment: [] },
+  { name: "Mögl. Camp-Spots", setups: ["biwak"], icon: "tent", lat: 50.2422657, lon: 8.4898245, description: "", equipment: [] },
+  { name: "Jagdhütte", noPick: true, hut: true, setups: [], icon: "cabin", lat: 50.252045, lon: 8.5176729, description: "", equipment: [] },
+  { name: "Camp 1", setups: ["biwak"], icon: "tent", lat: 50.266313, lon: 8.550188, description: "", equipment: [] },
+  { name: "Basecamp", setups: ["haengematte", "biwak"], icon: "tent", lat: 50.270004, lon: 8.5313569, description: "", equipment: [] },
+  { name: "Camp mit Dominik", setups: ["biwak"], icon: "tent", lat: 50.252696, lon: 8.53264, description: "Fotocosi Camp", equipment: [] },
+  { name: "Mögl. Camp-Spots", setups: ["biwak"], icon: "tent", lat: 50.2286039, lon: 8.527475, description: "", equipment: [] },
+  { name: "Alter Spot mit Domenik", setups: ["biwak"], icon: "tent", lat: 50.23654, lon: 8.515046, description: "", equipment: [] },
+  { name: "Gutes offenes Camp", setups: ["zelt", "biwak"], icon: "tent", lat: 50.2411655, lon: 8.5158617, description: "Mit Ausblick.", equipment: [] }
+];
+
+/* Außerhalb des Kartenausschnitts (Rhein-Main/Taunus), aktuell nicht aktiv.
+   Wenn du sie sehen willst, Ausschnitt in REGION anpassen und hier übernehmen:
+   Biwak Bayern (47.6532, 11.9353) "Potenzieller Biwak Spot", sehr offen, am Weg
+   Geile Landschaft (60.91663, 6.00472) Norwegen
+   Sehr guter ON Spot (60.4073466, 5.3621479) Bergen
+   Overnight spot, sehr offen (60.4063598, 5.361023) Bergen
+   Unbenannt (49.9331025, 7.6590113) Rheinland-Pfalz
+*/
+
+/* ---------- Symbole (gefüllt, 24x24, weiß) + Standardfarben ---------- */
+const GLYPHS = {
+  tent:    '<path fill-rule="evenodd" d="M12 4l10 15.5H2zM12 11.5l-3 8h6z"/>',
+  hammock: '<path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" d="M3.5 6v12M20.5 6v12M3.5 9.5c4 8.5 13 8.5 17 0"/>',
+  fire:    '<path d="M12 2.5c1 4.2 5.5 5.8 5.5 10.8a5.5 5.5 0 0 1-11 0c0-2.2 1-3.6 2.2-4.8.1 1.9 1 2.9 2 3C10.2 8.5 10.5 5.5 12 2.5z"/>',
+  water:   '<path d="M12 2.5c3.8 4.8 6.5 8 6.5 11.7a6.5 6.5 0 0 1-13 0C5.5 10.5 8.2 7.3 12 2.5z"/>',
+  tree:    '<path d="M12 2.5l6.5 9H15l4.5 6.500H4.5L9 11.5H5.500zM10.800 18h2.400v3.500h-2.400z"/>',
+  summit:  '<path d="M2 19.5L9 7.500l4.200 7 2.600-3.700L22 19.5z"/>',
+  cabin:   '<path fill-rule="evenodd" d="M12 2.5L2.5 10.5h2.2V21h14.6V10.5h2.2zM10 14h4v7h-4zM7 12.5h2v2H7zM15 12.5h2v2h-2z"/>',
+  star:    '<path d="M12 2.800l2.800 5.800 6.300.9-4.600 4.400 1.100 6.300L12 17.200l-5.600 3 1.100-6.300L2.900 9.500l6.300-.9z"/>'
+};
+const COLORS = { cabin: "#9a6b3f", tent: "#6e8b3d", hammock: "#3f8c7d", fire: "#d9702b", water: "#3e7fc2", tree: "#4d8a4a", summit: "#8d7556", star: "#c9a43a" };
+const glyphSvg = name => `<svg viewBox="0 0 24 24" fill="#fff" xmlns="http://www.w3.org/2000/svg">${GLYPHS[name] || GLYPHS.tent}</svg>`;
+const colorOf = s => s.color || COLORS[s.icon] || COLORS.tent;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ---------- Karte ---------- */
+/* Ausschnitt: Rhein-Main / Taunus. Etwas Spielraum zum Rauszoomen und Verschieben. */
+const REGION = L.latLngBounds([49.75, 7.9], [50.6, 9.3]);
+const map = L.map("map", {
+  zoomControl: true, attributionControl: true,
+  maxBounds: REGION.pad(0.25), maxBoundsViscosity: 0.7, minZoom: 8
+}).setView([50.225, 8.45], 12);
+map.zoomControl.setPosition("bottomright");
+
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const esriAttr = 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
+const LAYERS = {
+  "Karte": L.layerGroup([
+    L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16, className: "tiles-dark", attribution: esriAttr }),
+    L.tileLayer(ESRI + "Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 16 })
+  ]),
+  "Gelände": L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+    subdomains: "abc", maxZoom: 18, maxNativeZoom: 17, className: "tiles-topo",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://opentopomap.org">OpenTopoMap</a>'
+  }),
+  "Satellit": L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19, className: "tiles-sat", attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics'
+  })
+};
+
+const seg = document.getElementById("seg");
+let current = null;
+function showLayer(name) {
+  if (current) map.removeLayer(LAYERS[current]);
+  LAYERS[name].addTo(map);
+  current = name;
+  seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.layer === name)));
+}
+Object.keys(LAYERS).forEach(name => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = name; b.dataset.layer = name;
+  b.addEventListener("click", () => showLayer(name));
+  seg.appendChild(b);
+});
+showLayer("Satellit");
+
+
+/* ---------- Marker ---------- */
+function makeIcon(s) {
+  const html = `<div class="annot" style="--c:${esc(colorOf(s))}">${glyphSvg(s.icon)}</div>`;
+  return L.divIcon({ className: "spot-icon", html, iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -18], tooltipAnchor: [22, 0] });
+}
+
+const WX_PATHS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  cloud: '<path d="M7 18.5h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.6A3.3 3.3 0 0 0 7 18.5z"/>',
+  cloudsun: '<circle cx="8.5" cy="7.5" r="3"/><path d="M8.5 1.8v1M2.8 7.5h1M4.6 3.6l.7.7M12.4 3.6l-.7.7"/><path d="M9 20h8.5a3.5 3.5 0 0 0 .3-7 4.5 4.5 0 0 0-8.6 1.3A2.8 2.8 0 0 0 9 20z"/>',
+  cloudmoon: '<path d="M10 2.8a4 4 0 0 0 5 5.2 4 4 0 1 1-5-5.2z"/><path d="M9 20h8.5a3.5 3.5 0 0 0 .3-7 4.5 4.5 0 0 0-8.6 1.3A2.8 2.8 0 0 0 9 20z"/>',
+  rain: '<path d="M7 14.5h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.6A3.3 3.3 0 0 0 7 14.5z"/><path d="M8 17.5l-1 2.5M12 17.5l-1 2.5M16 17.5l-1 2.5"/>',
+  snow: '<path d="M7 14.5h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.6A3.3 3.3 0 0 0 7 14.5z"/><path d="M8 17v3M6.9 18.3l2.2 1.4M9.1 18.3l-2.2 1.4M15 17v3M13.9 18.3l2.2 1.4M16.1 18.3l-2.2 1.4"/>',
+  fog: '<path d="M4 9h16M6 13h12M4 17h16"/>',
+  storm: '<path d="M7 14.5h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.6A3.3 3.3 0 0 0 7 14.5z"/><path d="M12.5 15.5l-2 3.5h3l-2 3.5"/>',
+  wind: '<path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3"/>'
+};
+const ICON_KEY = { "clear-day":"sun","clear-night":"moon","partly-cloudy-day":"cloudsun","partly-cloudy-night":"cloudmoon",
+  "cloudy":"cloud","fog":"fog","wind":"wind","rain":"rain","sleet":"rain","snow":"snow","hail":"snow","thunderstorm":"storm" };
+const ICON_TEXT = { "clear-day":"Klar","clear-night":"Klar","partly-cloudy-day":"Teils bewölkt","partly-cloudy-night":"Teils bewölkt",
+  "cloudy":"Bedeckt","fog":"Nebel","wind":"Windig","rain":"Regen","sleet":"Schneeregen","snow":"Schnee","hail":"Hagel","thunderstorm":"Gewitter" };
+const wxIcon = (icon, size = 22) => {
+  const key = ICON_KEY[icon] || "cloud";
+  return `<svg class="wx-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WX_PATHS[key]}</svg>`;
+};
+
+/* Setup-Empfehlung nach Tiefstwert (Schätzung, nur Temperatur) */
+function gearFor(t) {
+  if (t < -2) return "EXPED Isomatte und Carinthia Defence 6";
+  if (t <= 10) return "EXPED Isomatte und Daunenschlafsack";
+  return "Therm-a-Rest Isomatte und Sommerschlafsack";
+}
+
+/* Wetter: DWD-Daten über Bright Sky (kostenlos, ohne Key). Sonnenzeiten über Open-Meteo. */
+const wxCache = {};
+const wxKey = (lat, lon) => `${lat.toFixed(3)},${lon.toFixed(3)}`;
+const localDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/* Gewählte Nacht (Mitternacht des Abends). Standard: heute. */
+let nightDay = (() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); })();
+const nightDate = () => new Date(nightDay);
+const isTonight = () => localDate(nightDay) === localDate(new Date());
+function nightLabel() {
+  const t0 = new Date(); const today = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate());
+  const diff = Math.round((nightDay - today) / 864e5);
+  if (diff === 0) return "Heute";
+  if (diff === 1) return "Morgen";
+  return nightDay.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
+}
+
+async function getWeather(lat, lon) {
+  const night = nightDate();
+  const key = `${wxKey(lat, lon)}|${localDate(night)}`;
+  const hit = wxCache[key];
+  if (hit && Date.now() - hit.t < 15 * 60 * 1000) return hit.data;
+
+  const now = new Date();
+  const nextDay = new Date(night.getFullYear(), night.getMonth(), night.getDate() + 1);
+  const dayAfter = new Date(night.getFullYear(), night.getMonth(), night.getDate() + 2);
+  const base = `lat=${lat}&lon=${lon}&tz=Europe/Berlin`;
+  const [curRes, fcRes, sunRes] = await Promise.all([
+    fetch(`https://api.brightsky.dev/current_weather?${base}`),
+    fetch(`https://api.brightsky.dev/weather?${base}&date=${localDate(night)}&last_date=${localDate(dayAfter)}`),
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=sunrise,sunset&timezone=Europe%2FBerlin&forecast_days=16`).catch(() => null)
+  ]);
+  if (!curRes.ok || !fcRes.ok) throw new Error("weather");
+  const cur = (await curRes.json()).weather;
+  const records = (await fcRes.json()).weather || [];
+  const sunJson = sunRes && sunRes.ok ? (await sunRes.json()).daily : null;
+
+  /* Nachtfenster: ab 18 Uhr (heute ab jetzt) bis 9 Uhr am Folgetag */
+  const from = isTonight() ? now : new Date(night.getFullYear(), night.getMonth(), night.getDate(), 18);
+  const to = new Date(nextDay.getFullYear(), nextDay.getMonth(), nextDay.getDate(), 9);
+  const win = records.filter(r => { const t = new Date(r.timestamp); return t >= from && t <= to; });
+  const temps = win.map(r => r.temperature).filter(v => v != null);
+  const winds = win.map(r => r.wind_speed).filter(v => v != null);
+  const nextStr = localDate(nextDay);
+  const nextTemps = records.filter(r => r.temperature != null && localDate(new Date(r.timestamp)) === nextStr).map(r => r.temperature);
+
+  let sun = null;
+  if (sunJson) {
+    const idx = sunJson.time.indexOf(localDate(night));
+    if (idx >= 0) sun = { sunset: sunJson.sunset[idx], sunrise: sunJson.sunrise[idx + 1] || null };
+  }
+  const data = {
+    current: cur,
+    isTonight: isTonight(),
+    icon: win.length ? win[Math.floor(win.length / 2)].icon : null,
+    tmaxNext: nextTemps.length ? Math.max(...nextTemps) : null,
+    night: {
+      count: win.length,
+      tmin: temps.length ? Math.min(...temps) : null,
+      precip: win.reduce((sum, r) => sum + (r.precipitation || 0), 0),
+      wmax: winds.length ? Math.max(...winds) : null,
+      snow: win.some(r => r.icon === "snow" || r.icon === "sleet")
+    },
+    sun
+  };
+  wxCache[key] = { t: Date.now(), data };
+  return data;
+}
+
+/* Biwak-Ampel: Temperatur, Regen, Wind, Schnee/Schneeregen bei Frost */
+function biwakCheck(n) {
+  const t = n.tmin, p = n.precip, w = n.wmax || 0;
+  const bad = (t != null && t <= -5) || w >= 40 || p >= 4 || (n.snow && t != null && t <= 0);
+  const mid = p >= 0.5 || w >= 25;
+  return bad ? ["Schwierig", "bad"] : mid ? ["Machbar", "mid"] : ["Gut für Biwak", "good"];
+}
+
+const GEAR_NAME_FALLBACK = "Kartenmitte";
+let gearRef = null;     // Spot-Popup hat Vorrang, sonst Kartenmitte
+let gearLocked = false; // true, solange ein Spot-Popup offen ist
+
+function mapRef() {
+  const c = map.getCenter();
+  return { lat: c.lat, lon: c.lng, name: GEAR_NAME_FALLBACK };
+}
+
+async function renderGear() {
+  const box = document.getElementById("gear");
+  const ref = gearRef || mapRef();
+  try {
+    const w = await getWeather(ref.lat, ref.lon);
+    const tmin = w.night.tmin;
+    const iconKey = w.isTonight ? w.current.icon : w.icon;
+    const title = w.isTonight ? "Setup heute Nacht" : `Setup ${nightLabel()} Nacht`;
+    const cond = w.night.count === 0 ? "Keine Vorhersage für diesen Tag" : (ICON_TEXT[iconKey] || "–");
+    const temps = [
+      w.isTonight ? `Jetzt ${Math.round(w.current.temperature)} °C` : null,
+      tmin != null ? `Tief ${Math.round(tmin)} °C` : null,
+      w.tmaxNext != null ? `Max. ${Math.round(w.tmaxNext)} °C` : null
+    ].filter(Boolean).join(" · ");
+    box.innerHTML =
+      `<div class="gh">${title} · ${esc(ref.name)}</div>` +
+      `<div class="gw">${iconKey ? wxIcon(iconKey, 20) : ""}<span>${cond}</span></div>` +
+      `<div class="gs">${temps || "–"}</div>` +
+      `<div class="gl">Empfohlenes Setup:</div>` +
+      `<div class="gt">${tmin != null ? gearFor(tmin) : "–"}</div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="gh">Setup</div><div class="gs">Wetter gerade nicht verfügbar</div>`;
+  }
+}
+
+let userPos = null;
+let geoAsked = false;
+let distEl = null;
+function askLocation() {
+  if (geoAsked || !navigator.geolocation) return;
+  geoAsked = true;
+  navigator.geolocation.getCurrentPosition(p => {
+    userPos = p.coords;
+    if (distEl && distEl.isConnected) distEl.textContent = "";
+  }, () => {}, { maximumAge: 600000, timeout: 8000 });
+}
+function distKm(a, b) {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.latitude), dLon = rad(b.lon - a.longitude);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+const noteKey = name => `camp-notes:${name}`;
+function loadNote(s, el) {
+  try {
+    const v = JSON.parse(localStorage.getItem(noteKey(s.name)) || "{}");
+    el.querySelector(".p-date").value = v.date || "";
+    el.querySelector(".p-note").value = v.note || "";
+  } catch (e) {}
+}
+function saveNote(s, el) {
+  try {
+    localStorage.setItem(noteKey(s.name), JSON.stringify({
+      date: el.querySelector(".p-date").value, note: el.querySelector(".p-note").value
+    }));
+  } catch (e) {}
+}
+
+function popupHtml(s) {
+  const coord = `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`;
+  const tags = (s.equipment || []).map(t => `<span class="tag">${esc(t)}</span>`).join("");
+  return `
+    <h2 class="p-name">${esc(s.name)}</h2>
+    ${s.description ? `<p class="p-desc">${esc(s.description)}</p>` : ""}
+    <div class="p-row"><b>Koordinaten</b><span class="p-coord">${coord}</span><span class="p-dist"></span></div>
+    ${tags ? `<div class="p-row"><b>Ausstattung</b><div class="tags">${tags}</div></div>` : ""}
+    <div class="p-row" data-wx="${s.lat},${s.lon}"><b>Wetter jetzt</b><div class="wx-body">lädt …</div></div>
+    <div class="p-row" data-check="${s.lat},${s.lon}"><b>Biwak-Check heute Nacht</b><div class="wx-body">lädt …</div></div>
+    <div class="p-row" data-sun="${s.lat},${s.lon}"><b>Sonne</b><div class="wx-body">lädt …</div></div>
+    <div class="p-row"><b>Letzter Besuch</b><input type="date" class="p-date"></div>
+    <div class="p-row"><b>Notizen</b><textarea class="p-note" rows="2" placeholder="Wasser, Wind, Boden …"></textarea></div>
+    <div class="p-actions">
+      <button type="button" class="p-share">Link kopieren</button>
+      <a class="p-go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}">Route öffnen</a>
+    </div>`;
+}
+
+async function loadWeather(s, popupEl) {
+  const key = `${s.lat},${s.lon}`;
+  const q = attr => popupEl.querySelector(`[${attr}="${key}"]`);
+  const body = attr => { const el = q(attr); return el ? el.querySelector(".wx-body") : null; };
+  try {
+    const w = await getWeather(s.lat, s.lon);
+    const c = w.current;
+    const wxBox = body("data-wx");
+    if (wxBox) wxBox.innerHTML =
+      `<div class="wx-main">${wxIcon(c.icon, 24)}<span>${Math.round(c.temperature)} °C · ${ICON_TEXT[c.icon] || ""}</span></div>` +
+      `<div class="wx-sub">Wind ${Math.round(c.wind_speed || 0)} km/h</div>`;
+
+    const n = w.night;
+    const hammockOnly = (s.setups || []).length > 0 && !s.setups.some(k => k === "biwak" || k === "zelt");
+    const frost = hammockOnly && n.tmin != null && n.tmin < 0;
+    const hut = !!s.hut;
+    const [label, cls] = n.count === 0 ? ["Keine Vorhersage", "mid"]
+      : hut ? ["Gut für Overnighter", "good"]
+      : frost ? ["Nicht geeignet", "bad"] : biwakCheck(n);
+    const setupLine = n.count === 0 ? "Für diesen Tag liegt noch keine Vorhersage vor"
+      : hut ? "Hütte mit Ofen: einheizen, dann auch bei Frost gut machbar"
+      : hammockOnly ? "Nur Hängematte, bei Frost nicht warm genug"
+      : (n.tmin != null ? gearFor(n.tmin) : "–");
+
+    const ckEl = q("data-check");
+    if (ckEl) {
+      const heading = ckEl.querySelector("b");
+      if (heading) heading.textContent = `Biwak-Check ${w.isTonight ? "heute Nacht" : nightLabel() + " Nacht"}`;
+      ckEl.querySelector(".wx-body").innerHTML =
+        `<span class="check ${cls}">${label}</span>` +
+        `<div class="wx-sub">Tief ${n.tmin != null ? Math.round(n.tmin) + " °C" : "–"} · Niederschlag ${n.precip.toFixed(1)} mm · Wind max. ${n.wmax != null ? Math.round(n.wmax) : "–"} km/h</div>` +
+        `<div class="wx-sub">${hut ? "Schlafplatz:" : hammockOnly ? "Schlafsystem:" : "Empfohlenes Setup:"}</div>` +
+        `<div class="wx-sub">${setupLine}</div>`;
+    }
+
+    const sunBox = body("data-sun");
+    if (sunBox) sunBox.innerHTML = w.sun
+      ? `<div class="wx-main">Untergang ${w.sun.sunset.slice(11, 16)}</div>` +
+        (w.sun.sunrise ? `<div class="wx-sub">Aufgang ${w.sun.sunrise.slice(11, 16)}</div>` : "")
+      : `<div class="wx-sub">Keine Sonnenzeiten verfügbar</div>`;
+  } catch (e) {
+    popupEl.querySelectorAll(".wx-body").forEach(el => el.textContent = "Wetter gerade nicht verfügbar");
+  }
+}
+
+/* Eigene Spots aus dem Browser (localStorage) an die Liste anhängen */
+const CUSTOM_KEY = "ttb-custom-spots";
+let customSpots = [];
+try { customSpots = JSON.parse(localStorage.getItem(CUSTOM_KEY) || "[]"); } catch (e) { customSpots = []; }
+SPOTS.push(...customSpots);
+
+const markers = SPOTS.map(s => {
+  const m = L.marker([s.lat, s.lon], { icon: makeIcon(s), title: s.name, keyboard: true })
+    .bindTooltip(esc(s.name), { permanent: true, direction: "right", className: "spot-label" })
+    .bindPopup(popupHtml(s), { maxWidth: 300, autoPanPadding: [24, 90] });
+  m.on("popupopen", e => {
+    m.getElement().classList.add("active");
+    loadWeather(s, e.popup.getElement());
+    gearLocked = true; gearRef = { lat: s.lat, lon: s.lon, name: s.name }; renderGear();
+    activeSpot = s; activePopupEl = e.popup.getElement();
+    const el = e.popup.getElement();
+    document.getElementById("gear").style.display = "none";
+    loadNote(s, el);
+    el.querySelector(".p-share").onclick = ev => {
+      const btn = ev.currentTarget;
+      const url = location.href.split("#")[0] + "#s=" + encodeURIComponent(s.name);
+      const flash = t => { btn.textContent = t; setTimeout(() => btn.textContent = "Link kopieren", 2000); };
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => flash("Kopiert ✓"), () => flash(url));
+      else flash(url);
+    };
+    el.querySelector(".p-date").onchange = () => saveNote(s, el);
+    el.querySelector(".p-note").oninput = () => saveNote(s, el);
+    distEl = el.querySelector(".p-dist");
+    askLocation();
+    if (distEl && userPos) distEl.textContent = `${distKm(userPos, s).toFixed(1).replace(".", ",")} km von dir`;
+  });
+  m.on("popupclose", () => { m.getElement().classList.remove("active"); gearLocked = false; gearRef = null; activeSpot = null; activePopupEl = null; document.getElementById("gear").style.display = ""; renderGear(); });
+  return m;
+});
+
+const SETUP_LABELS = { biwak: "Biwak mit Tarp", zelt: "Zelt", haengematte: "Hängematte" };
+const spotLayer = L.layerGroup().addTo(map);
+const activeSetups = new Set();
+
+function fitVisible() {
+  const vis = spotLayer.getLayers();
+  if (!vis.length) return;
+  map.fitBounds(L.featureGroup(vis).getBounds(), { padding: [70, 70], maxZoom: 14 });
+}
+
+/* Ohne Schalter an: alle Spots. Mit Schaltern: alle Spots, die zu mindestens einem aktiven Setup passen. */
+function applySetups() {
+  spotLayer.clearLayers();
+  markers.forEach((m, i) => {
+    const st = SPOTS[i].setups || [];
+    if (!activeSetups.size || st.some(k => activeSetups.has(k))) spotLayer.addLayer(m);
+  });
+  document.getElementById("meta").textContent =
+    `${spotLayer.getLayers().length} von ${SPOTS.length} Spots · v${VERSION}`;
+  document.querySelectorAll("#legend .row").forEach(r =>
+    r.setAttribute("aria-checked", String(activeSetups.has(r.dataset.setup))));
+  fitVisible();
+}
+
+const legend = document.getElementById("legend");
+const head = document.createElement("div");
+head.className = "lg-head"; head.textContent = "Schlafsetup";
+legend.appendChild(head);
+Object.entries(SETUP_LABELS).forEach(([k, label]) => {
+  const row = document.createElement("div");
+  row.className = "row"; row.dataset.setup = k;
+  row.setAttribute("role", "switch"); row.setAttribute("tabindex", "0"); row.setAttribute("aria-checked", "false");
+  row.innerHTML = `<span>${esc(label)}</span><span class="sw" aria-hidden="true"></span>`;
+  const toggle = () => { activeSetups.has(k) ? activeSetups.delete(k) : activeSetups.add(k); applySetups(); };
+  row.addEventListener("click", toggle);
+  row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+  legend.appendChild(row);
+});
+
+document.getElementById("fit").addEventListener("click", fitVisible);
+applySetups();
+/* Bewertung eines Spots für heute Nacht: good / mid / bad */
+function verdict(s, w) {
+  const n = w.night;
+  if (n.count === 0) return null;
+  const hut = !!s.hut;
+  const hammockOnly = (s.setups || []).length > 0 && !s.setups.some(k => k === "biwak" || k === "zelt");
+  const frost = hammockOnly && n.tmin != null && n.tmin < 0;
+  if (hut) return "good";
+  if (frost) return "bad";
+  return biwakCheck(n)[1];
+}
+
+const pickBtn = document.createElement("button");
+pickBtn.type = "button"; pickBtn.id = "pick"; pickBtn.textContent = "Bester Spot heute Nacht";
+const pickBox = document.createElement("div");
+pickBox.id = "pickbox"; pickBox.className = "glass";
+pickBox.appendChild(pickBtn);
+document.body.appendChild(pickBox);
+pickBtn.addEventListener("click", async () => {
+  const label = "Bester Spot heute Nacht";
+  pickBtn.disabled = true; pickBtn.textContent = "Suche …";
+  const pool = markers.map((m, i) => ({ m, s: SPOTS[i] })).filter(x => spotLayer.hasLayer(x.m) && !x.s.noPick);
+  const results = await Promise.all(pool.map(async x => {
+    try { return { ...x, v: verdict(x.s, await getWeather(x.s.lat, x.s.lon)) }; }
+    catch (e) { return { ...x, v: null }; }
+  }));
+  const pickFrom = cls => { const list = results.filter(r => r.v === cls); return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
+  const pick = pickFrom("good") || pickFrom("mid");
+  pickBtn.disabled = false;
+  if (!pick) { pickBtn.textContent = "Heute keine gute Nacht"; setTimeout(() => pickBtn.textContent = label, 2500); return; }
+  pickBtn.textContent = label;
+  map.setView([pick.s.lat, pick.s.lon], Math.max(map.getZoom(), 13));
+  pick.m.openPopup();
+});
+
+/* Link öffnen: #s=Spotname öffnet direkt den Spot */
+if (location.hash.startsWith("#s=")) {
+  const wanted = decodeURIComponent(location.hash.slice(3));
+  const idx = SPOTS.findIndex(x => x.name === wanted);
+  if (idx >= 0) { map.setView([SPOTS[idx].lat, SPOTS[idx].lon], 14); markers[idx].openPopup(); }
+}
+
+/* Termin-Box: gewählte Nacht */
+const termin = document.createElement("div");
+termin.id = "termin"; termin.className = "glass";
+termin.innerHTML = `
+  <div class="th">Termin</div>
+  <div class="trow"><span>Nacht</span><input type="date" id="nightInput" aria-label="Nacht wählen"></div>`;
+document.getElementById("leftcol").insertBefore(termin, document.getElementById("gear"));
+const nightInput = document.getElementById("nightInput");
+const today0 = new Date();
+nightInput.min = localDate(today0);
+nightInput.max = localDate(new Date(today0.getFullYear(), today0.getMonth(), today0.getDate() + 14));
+nightInput.value = localDate(nightDay);
+nightInput.addEventListener("change", () => {
+  const [y, m, d] = nightInput.value.split("-").map(Number);
+  if (!y) return;
+  nightDay = new Date(y, m - 1, d);
+  onNightChanged();
+});
+
+function onNightChanged() {
+  renderGear();
+  if (activeSpot && activePopupEl && activePopupEl.isConnected) loadWeather(activeSpot, activePopupEl);
+}
+
+let activeSpot = null, activePopupEl = null;
+let moveTimer;
+map.on("moveend", () => {
+  clearTimeout(moveTimer);
+  moveTimer = setTimeout(() => { if (!gearLocked) renderGear(); }, 700);
+});
+renderGear();
+
+/* Beschriftungen bei weitem Rauszoomen ausblenden */
+function updateZoomClass() { map.getContainer().classList.toggle("zoom-low", map.getZoom() < 11); }
+map.on("zoomend", updateZoomClass);
+updateZoomClass();
+
+/* ---------- Koordinaten (Kartenmitte) ---------- */
+const readout = document.getElementById("readout");
+function updateReadout() {
+  const c = map.getCenter();
+  readout.textContent = `${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}  Z${map.getZoom()}`;
+}
+map.on("move zoom", updateReadout);
+updateReadout();
+
+/* ---------- Spot hinzufügen ---------- */
+(() => {
+  const form = document.getElementById("addform");
+  const err = document.getElementById("af-err");
+  const pickBtn = document.getElementById("af-pick");
+  let picking = false;
+
+  const saveCustom = () => {
+    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(customSpots)); return true; }
+    catch (e) { err.textContent = "Speichern im Browser nicht möglich."; return false; }
+  };
+  const num = v => parseFloat(String(v).replace(",", "."));
+  const renderList = () => {
+    const list = document.getElementById("af-list");
+    list.innerHTML = customSpots.length ? "" : `<div class="af-sub" style="text-transform:none;letter-spacing:0">Noch keine eigenen Spots</div>`;
+    customSpots.forEach((sp, i) => {
+      const row = document.createElement("div");
+      row.className = "af-item";
+      row.innerHTML = `<span>${esc(sp.name)}</span>`;
+      const del = document.createElement("button");
+      del.type = "button"; del.textContent = "Löschen";
+      del.addEventListener("click", () => {
+        if (!confirm(`„${sp.name}" löschen?`)) return;
+        customSpots.splice(i, 1);
+        if (saveCustom()) location.reload();
+      });
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  };
+
+  const setPicking = on => {
+    picking = on;
+    pickBtn.textContent = on ? "Tippe auf die Karte …" : "Auf der Karte antippen";
+    document.getElementById("map").style.cursor = on ? "crosshair" : "";
+  };
+
+  document.getElementById("addbtn").addEventListener("click", () => {
+    form.hidden = !form.hidden;
+    if (!form.hidden) { renderList(); err.textContent = ""; }
+    else setPicking(false);
+  });
+  document.getElementById("af-close").addEventListener("click", () => { form.hidden = true; setPicking(false); });
+  pickBtn.addEventListener("click", () => setPicking(!picking));
+  map.on("click", e => {
+    if (!picking) return;
+    document.getElementById("af-lat").value = e.latlng.lat.toFixed(5);
+    document.getElementById("af-lon").value = e.latlng.lng.toFixed(5);
+    setPicking(false);
+  });
+
+  document.getElementById("af-save").addEventListener("click", () => {
+    const name = document.getElementById("af-name").value.trim();
+    const lat = num(document.getElementById("af-lat").value);
+    const lon = num(document.getElementById("af-lon").value);
+    if (!name) { err.textContent = "Bitte einen Namen eingeben."; return; }
+    if (!isFinite(lat) || lat < -90 || lat > 90 || !isFinite(lon) || lon < -180 || lon > 180) {
+      err.textContent = "Koordinaten prüfen (z. B. 50.25 und 8.50)."; return;
+    }
+    const setups = [...form.querySelectorAll(".af-checks input[value]")].filter(c => c.checked).map(c => c.value);
+    const hut = document.getElementById("af-hut").checked;
+    customSpots.push({
+      name, lat, lon,
+      description: document.getElementById("af-desc").value.trim(),
+      icon: document.getElementById("af-icon").value,
+      setups: hut ? [] : setups,
+      hut,
+      equipment: []
+    });
+    if (saveCustom()) location.reload();
+  });
+
+  document.getElementById("af-export").addEventListener("click", ev => {
+    const btn = ev.currentTarget;
+    const text = JSON.stringify(customSpots, null, 2);
+    const flash = t => { btn.textContent = t; setTimeout(() => btn.textContent = "Export als Text kopieren", 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => flash("Kopiert ✓"), () => flash("Kopieren nicht möglich"));
+    else flash("Kopieren nicht möglich");
+  });
+})();
+</script>
+</body>
+</html>
