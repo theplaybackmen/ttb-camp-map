@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- TTB Camp Map · Version 8.8 -->
+<!-- TTB Camp Map · Version 8.9 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -267,8 +267,8 @@
       transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
       -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
     }
-    #spotsheet { visibility: hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s linear .28s; }
-    #spotsheet.open { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+    #spotsheet:not(.open) { display: none; }
+    #spotsheet.open { display: block; transform: none; animation: sheetUp .28s cubic-bezier(.2,.8,.2,1); }
     #spotsheet::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); margin: 0 auto 8px; }
     #spotsheet .leaflet-popup { position: static !important; transform: none !important; margin: 0 !important; width: 100% !important; }
     #spotsheet .leaflet-popup-content { width: auto !important; margin: 0 !important; }
@@ -279,6 +279,7 @@
     #sheetdim.open { opacity: 1; pointer-events: auto; }
   }
 
+  @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
   /* ---------- Handy: linke Spalte als Bottom Sheet ---------- */
   #sheetbtn, #sheetdim { display: none; }
   @media (max-width: 600px) {
@@ -292,8 +293,8 @@
       transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
       -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
     }
-    #leftcol { visibility: hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s linear .28s; }
-    #leftcol.open { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+    #leftcol:not(.open) { display: none; }
+    #leftcol.open { display: flex; transform: none; animation: sheetUp .28s cubic-bezier(.2,.8,.2,1); }
     #leftcol > .glass { background: rgba(255,255,255,.06); box-shadow: none; }
     #sheetbtn {
       display: block; position: fixed; z-index: 500; left: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
@@ -368,7 +369,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const VERSION = "8.8";
+const VERSION = "8.9";
 document.getElementById("ver").textContent = "v" + VERSION;
 
 /* ============================================================
