@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- TTB Camp Map · Version 9.1 -->
+<!-- TTB Camp Map · Version 9.2 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -255,23 +255,23 @@
     #sheetdim.open { opacity: 1; pointer-events: auto; }
   }
 
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
   /* ---------- Handy: linke Spalte als Bottom Sheet ---------- */
   #sheetbtn, #sheetdim { display: none; }
   @media (max-width: 600px) {
     #readout { display: none; }
     #leftcol {
-      top: auto; bottom: 0; left: 0; right: 0; width: auto; z-index: 560;
-      max-height: 72vh; overflow-y: auto; gap: 8px;
-      padding: 10px 10px calc(env(safe-area-inset-bottom, 0px) + 14px);
-      background: var(--glass-solid); border-radius: 18px 18px 0 0;
-      box-shadow: 0 -6px 24px rgba(0,0,0,.45);
-      transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
-      -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+      top: 50%; left: 50%; right: auto; bottom: auto; width: min(92vw, 380px); z-index: 600;
+      max-height: 78vh; overflow-y: auto; gap: 8px; padding: 10px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.6);
+      transform: translate(-50%, -50%);
     }
     #leftcol:not(.open) { display: none; }
-    #leftcol.open { display: flex; transform: none; animation: sheetUp .28s cubic-bezier(.2,.8,.2,1); }
-    #leftcol > .glass { background: rgba(255,255,255,.06); box-shadow: none; }
+    #leftcol.open { display: flex; animation: fadeIn .2s ease-out; }
+    #leftcol > .glass { background: rgba(255,255,255,.06); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .leaflet-control-zoom { display: none !important; }
     #sheetbtn {
       display: block; position: fixed; z-index: 500; left: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
       height: 40px; padding: 0 16px; border: 0; border-radius: 12px; color: var(--text);
@@ -283,7 +283,7 @@
       opacity: 0; pointer-events: none; transition: opacity .28s;
     }
     #sheetdim.open { opacity: 1; pointer-events: auto; }
-    #pickbox { bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); right: 56px; width: auto; min-width: 170px; }
+    #pickbox { bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); right: 10px; width: auto; min-width: 170px; }
     #pickbox { padding: 3px; }
     #pickbox #pick { width: auto; height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 9px; }
   }
@@ -345,7 +345,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const VERSION = "9.1";
+const VERSION = "9.2";
 document.getElementById("ver").textContent = "v" + VERSION;
 
 /* ============================================================
@@ -930,8 +930,12 @@ pickBtn.addEventListener("click", async () => {
     try { return { ...x, v: verdict(x.s, await getWeather(x.s.lat, x.s.lon)) }; }
     catch (e) { return { ...x, v: null }; }
   }));
-  const pickFrom = cls => { const list = results.filter(r => r.v === cls); return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
-  const pick = pickFrom("good") || pickFrom("mid");
+  /* Auswahl bleibt für denselben Tag und dieselbe Wetterlage gleich, ändert sich aber, wenn sich die Bewertung ändert */
+  const cands = results.filter(r => r.v === "good" || r.v === "mid").sort((a, b) => a.s.name.localeCompare(b.s.name));
+  const seed = localDate(nightDay) + "|" + cands.map(r => r.s.name + ":" + r.v).join(",");
+  let h = 5381;
+  for (const ch of seed) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  const pick = cands.length ? cands[h % cands.length] : null;
   pickBtn.disabled = false;
   if (!pick) { pickBtn.textContent = "Heute keine gute Nacht"; setTimeout(() => pickBtn.textContent = label, 2500); return; }
   pickBtn.textContent = label;
