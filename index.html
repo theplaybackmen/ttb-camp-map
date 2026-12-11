@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- TTB Camp Map · Version 9.2 -->
+<!-- TTB Camp Map · Version 9.7 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -32,8 +32,6 @@
   #map { position: fixed; inset: 0; background: var(--bg); font-family: var(--sys); }
 
   /* Kartenfarben: leichter Oliv-Ton, sonst ruhig */
-  .tiles-dark { filter: sepia(.45) hue-rotate(38deg) saturate(1.1) brightness(1.05) contrast(1.05); }
-  .tiles-dark { filter: sepia(.28) hue-rotate(38deg) saturate(1.15) brightness(1.18) contrast(1.05); }
   .tiles-topo { filter: grayscale(1) invert(1) brightness(.72) contrast(.9) sepia(.35) hue-rotate(35deg) saturate(1.25); }
   .tiles-sat  { filter: sepia(.25) hue-rotate(30deg) saturate(.8) brightness(.82); }
 
@@ -66,7 +64,7 @@
   #fit svg { width: 20px; height: 20px; }
   #fit:active { background: rgba(255,255,255,.2); }
 
-  #leftcol { position: fixed; z-index: 500; top: calc(env(safe-area-inset-top, 0px) + 78px); left: 10px; width: 210px; display: flex; flex-direction: column; gap: 10px; }
+  #leftcol { position: fixed; z-index: 500; top: calc(env(safe-area-inset-top, 0px) + 78px); left: 10px; right: auto; bottom: auto; width: 210px; display: flex; flex-direction: column; gap: 10px; }
   #legend { position: relative; padding: 6px 0; border-radius: 14px; }
   #gear { position: relative; padding: 10px 14px 12px; border-radius: 14px; font-family: var(--sys); }
   #gear .gh { font: 600 11px var(--sys); color: var(--muted); letter-spacing: .02em; text-transform: uppercase; }
@@ -212,8 +210,6 @@
   .p-share:hover { background: rgba(210,193,124,.12); }
   .p-dist { display: block; margin-top: 4px; font-size: 12px; color: var(--khaki); }
   .park-dist { display: block; margin-top: 3px; font-size: 12px; color: var(--khaki); }
-  .p-date, .p-note { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--text); font: 13px var(--head); padding: 6px 8px; color-scheme: dark; }
-  .p-note { resize: vertical; }
 
   /* Zoom + Attribution */
   .leaflet-bar { border: 0 !important; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,.35); }
@@ -235,7 +231,7 @@
 
   /* ---------- Handy: Spot-Fenster als Sheet ---------- */
   #spotsheet { display: none; }
-  @media (max-width: 600px) {
+  @media (max-width: 600px) and (pointer: coarse) {
     #spotsheet {
       display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 570;
       max-height: 70vh; overflow-y: auto; padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
@@ -259,14 +255,14 @@
   @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
   /* ---------- Handy: linke Spalte als Bottom Sheet ---------- */
   #sheetbtn, #sheetdim { display: none; }
-  @media (max-width: 600px) {
+  @media (max-width: 600px) and (pointer: coarse) {
     #readout { display: none; }
     #leftcol {
-      top: 50%; left: 50%; right: auto; bottom: auto; width: min(92vw, 380px); z-index: 600;
+      inset: 0; margin: auto; width: min(92vw, 380px); height: -webkit-fit-content; height: fit-content; z-index: 600;
       max-height: 78vh; overflow-y: auto; gap: 8px; padding: 10px;
       background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
       box-shadow: 0 12px 40px rgba(0,0,0,.6);
-      transform: translate(-50%, -50%);
+      transform: none;
     }
     #leftcol:not(.open) { display: none; }
     #leftcol.open { display: flex; animation: fadeIn .2s ease-out; }
@@ -345,7 +341,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const VERSION = "9.2";
+const VERSION = "9.7";
 document.getElementById("ver").textContent = "v" + VERSION;
 
 /* ============================================================
@@ -434,7 +430,7 @@ showLayer("Satellit");
 seg.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
-  const compact = window.matchMedia("(max-width: 480px)").matches;
+  const compact = window.matchMedia("(max-width: 480px) and (pointer: coarse)").matches;
   if (compact && !seg.classList.contains("open")) { seg.classList.add("open"); return; }
   showLayer(b.dataset.layer);
   seg.classList.remove("open");
@@ -799,7 +795,7 @@ async function loadWeather(s, popupEl) {
 }
 
 /* Eigene Spots aus dem Browser (localStorage) an die Liste anhängen */
-const isMobile = window.matchMedia("(max-width: 600px)").matches;
+const isMobile = window.matchMedia("(max-width: 600px) and (pointer: coarse)").matches;
 const CUSTOM_KEY = "ttb-custom-spots";
 let customSpots = [];
 try { customSpots = JSON.parse(localStorage.getItem(CUSTOM_KEY) || "[]"); } catch (e) { customSpots = []; }
@@ -896,7 +892,7 @@ function setNames(on) {
 const namesRow = document.createElement("div");
 namesRow.className = "row"; namesRow.dataset.names = "1";
 namesRow.setAttribute("role", "switch"); namesRow.setAttribute("tabindex", "0"); namesRow.setAttribute("aria-checked", "false");
-namesRow.innerHTML = `<span>Camp-Namen</span><span class="sw" aria-hidden="true"></span>`;
+namesRow.innerHTML = `<span>Campspots</span><span class="sw" aria-hidden="true"></span>`;
 const toggleNames = () => { namesOn = !namesOn; namesRow.setAttribute("aria-checked", String(namesOn)); setNames(namesOn); };
 namesRow.addEventListener("click", toggleNames);
 namesRow.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleNames(); } });
@@ -952,12 +948,12 @@ if (location.hash.startsWith("#s=")) {
 
 
 
-/* Termin-Box: gewählte Nacht */
+/* Zeitpunkt-Box: gewählte Nacht */
 const termin = document.createElement("div");
 termin.id = "termin"; termin.className = "glass";
 termin.innerHTML = `
-  <div class="th">Termin</div>
-  <div class="trow"><span>Nacht</span><input type="date" id="nightInput" aria-label="Nacht wählen"></div>`;
+  <div class="th">Zeitpunkt</div>
+  <div class="trow"><span>Nacht vom</span><input type="date" id="nightInput" aria-label="Nacht vom"></div>`;
 document.getElementById("leftcol").insertBefore(termin, document.getElementById("gear"));
 const nightInput = document.getElementById("nightInput");
 const today0 = new Date();
